@@ -1,5 +1,5 @@
 # Parameter `SearchFieldY`
-Default Value: `20`
+Default Value: `15`
 
 Unit: Pixels
 

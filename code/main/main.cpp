@@ -607,7 +607,7 @@ std::vector<std::string> splitString(const std::string &str)
 bool setCpuFrequency(void)
 {
     ConfigFile configFile = ConfigFile(CONFIG_FILE);
-    string cpuFrequency = "160";
+    string cpuFrequency = "240";
     esp_pm_config_t pm_config;
 
     if (!configFile.ConfigFileExists())
@@ -639,7 +639,7 @@ bool setCpuFrequency(void)
         {
             if (splitted.size() < 2)
             {
-                cpuFrequency = "160";
+                cpuFrequency = "240";
             }
             else
             {

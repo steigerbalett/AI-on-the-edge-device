@@ -1,7 +1,7 @@
 # Parameter `Interval`
-Default Value: `5`
+Default Value: `0.5`
 
-Unit: Minutes
+Unit: Minutes (decimal values are allowed, e.g. `0.5` = 30 seconds, minimum `0.1`)
 
 Interval in which the Flow (Digitization Round) is run.
 It will run immediately on startup and then the next time after the given interval.

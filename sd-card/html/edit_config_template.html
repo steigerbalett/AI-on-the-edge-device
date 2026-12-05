@@ -733,9 +733,9 @@
             </td>
             <td>
                 <select id="Alignment_AlignmentAlgo_value1">
-                    <option value="default" selected>Default</option>
+                    <option value="default" >Default</option>
                     <option value="highAccuracy" >HighAccuracy</option>
-                    <option value="fast" >Fast</option>
+                    <option value="fast" selected>Fast</option>
                     <option value="off" >Off</option><!-- add disable aligment algo |01.2023 -->
                 </select>
             </td>
@@ -1560,8 +1560,8 @@
                 <class id="AutoTimer_Interval_text" style="color:black;">Round Interval</class>
             </td>
             <td>
-                <input required type="number" id="AutoTimer_Interval_value1" size="13" min="1" step="any"
-                    oninput="(!validity.rangeUnderflow||(value=1));">Minutes
+                <input required type="number" id="AutoTimer_Interval_value1" size="13" min="0.1" step="any"
+                    oninput="(!validity.rangeUnderflow||(value=0.1));">Minutes
             </td>
             <td>$TOOLTIP_AutoTimer_Interval</td>
         </tr>
@@ -1686,8 +1686,8 @@
             </td>
             <td>
                 <select id="System_CPUFrequency_value1">
-                    <option value="160" selected>160 MHz</option>
-                    <option value="240">240 MHz</option>
+                    <option value="160">160 MHz</option>
+                    <option value="240" selected>240 MHz</option>
                 </select>
             </td>
             <td>$TOOLTIP_System_CPUFrequency</td>

@@ -1,5 +1,5 @@
 # Parameter `AlignmentAlgo`
-Default Value: `Default`
+Default Value: `Fast`
 
 !!! Warning
     This is an **Expert Parameter**! Only change it if you understand what it does!

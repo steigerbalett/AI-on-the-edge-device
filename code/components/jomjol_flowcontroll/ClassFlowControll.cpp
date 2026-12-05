@@ -231,7 +231,7 @@ void ClassFlowControll::SetInitialParameter(void)
 {
     AutoStart = true;
     SetupModeActive = false;
-    AutoInterval = 10;
+    AutoInterval = 0.5;
     flowdigit = NULL;
     flowanalog = NULL;
     flowpostprocessing = NULL;

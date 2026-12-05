@@ -178,7 +178,7 @@ CCamera::CCamera(void)
     CCstatus.ImageFrameSize = camera_config.frame_size;
     CCstatus.CamXclkFreqMhz = xclk;
     CCstatus.ImageLedIntensity = SetLEDIntensity(LedIntensity);
-    CCstatus.WaitBeforePicture = 2;
+    CCstatus.WaitBeforePicture = 1;
     SetImageWidthHeightFromResolution(CCstatus);
 
     ledc_init();

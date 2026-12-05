@@ -169,9 +169,9 @@ ImageData *ClassFlowAlignment::GetAlgROICopy(void)
 bool ClassFlowAlignment::ReadParameter(FILE *pfile, string &aktparamgraph)
 {
     std::vector<string> splitted;
-    int suchex = 40;
-    int suchey = 40;
-    int alg_algo = 0; // default=0; 1 =HIGHACCURACY; 2= FAST; 3= OFF //add disable aligment algo |01.2023
+    int suchex = 15;
+    int suchey = 15;
+    int alg_algo = 2; // FAST is the default (was 0 = default); 1 =HIGHACCURACY; 2= FAST; 3= OFF //add disable aligment algo |01.2023
 
     aktparamgraph = trim(aktparamgraph);
 

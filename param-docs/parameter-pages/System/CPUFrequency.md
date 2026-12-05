@@ -1,5 +1,5 @@
 # Parameter `CPUFrequency`
-Default Value: `160`
+Default Value: `240`
 
 Set the CPU Frequency.
 
