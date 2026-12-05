@@ -16,6 +16,11 @@
 #include "esp_task_wdt.h"
 #endif
 
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+#include "esp_core_dump.h"
+#include "esp_flash.h"
+#endif
+
 #include "ClassLogFile.h"
 #include "server_ota.h"
 
@@ -101,6 +106,105 @@ static void rtcUpdate(void)
     rtcSeal();
 }
 
+/* Crash dump in the "coredump" flash partition: write a short summary (task, PC, backtrace) to the log.
+   The full dump stays in flash until it is overwritten by the next crash or deleted via /coredump?erase=1 */
+static void logCoreDumpSummary(esp_reset_reason_t resetReason)
+{
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+    size_t addr = 0, size = 0;
+    if (esp_core_dump_image_get(&addr, &size) != ESP_OK || size == 0)
+        return;
+
+    bool crashNow = (resetReason == ESP_RST_PANIC || resetReason == ESP_RST_INT_WDT || resetReason == ESP_RST_TASK_WDT ||
+                     resetReason == ESP_RST_WDT);
+    if (!crashNow)
+    {
+        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "An older crash dump is stored in flash (" + std::to_string(size) + " bytes), download: /coredump");
+        return;
+    }
+
+    esp_core_dump_summary_t *summary = (esp_core_dump_summary_t *)calloc(1, sizeof(esp_core_dump_summary_t));
+    if (summary == NULL)
+        return;
+
+    if (esp_core_dump_get_summary(summary) == ESP_OK)
+    {
+        char buf[24];
+        summary->exc_task[sizeof(summary->exc_task) - 1] = '\0';
+        snprintf(buf, sizeof(buf), "0x%08lx", (unsigned long)summary->exc_pc);
+        std::string msg = "Crash dump: task '" + std::string(summary->exc_task) + "', PC " + buf;
+#if CONFIG_IDF_TARGET_ARCH_XTENSA
+        snprintf(buf, sizeof(buf), ", cause %lu", (unsigned long)summary->ex_info.exc_cause);
+        msg += buf;
+        snprintf(buf, sizeof(buf), ", vaddr 0x%08lx", (unsigned long)summary->ex_info.exc_vaddr);
+        msg += buf;
+        msg += ", backtrace";
+        for (uint32_t i = 0; i < summary->exc_bt_info.depth && i < 16; i++)
+        {
+            snprintf(buf, sizeof(buf), " 0x%08lx", (unsigned long)summary->exc_bt_info.bt[i]);
+            msg += buf;
+        }
+        if (summary->exc_bt_info.corrupted)
+            msg += " (corrupted)";
+#endif
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, msg);
+        LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Full crash dump (" + std::to_string(size) + " bytes): download /coredump");
+    }
+    else
+    {
+        LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Crash dump in flash, but no summary readable, download: /coredump");
+    }
+    free(summary);
+#endif
+}
+
+esp_err_t SystemWatchdogCoreDumpHandler(httpd_req_t *req)
+{
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+    char query[32] = "";
+    char value[8] = "";
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+        httpd_query_key_value(query, "erase", value, sizeof(value)) == ESP_OK && strcmp(value, "1") == 0)
+    {
+        esp_err_t err = esp_core_dump_image_erase();
+        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Crash dump erased via /coredump?erase=1");
+        httpd_resp_set_type(req, "text/plain");
+        return httpd_resp_sendstr(req, err == ESP_OK ? "Crash dump erased" : "Erase failed");
+    }
+
+    size_t addr = 0, size = 0;
+    if (esp_core_dump_image_get(&addr, &size) != ESP_OK || size == 0)
+    {
+        httpd_resp_set_type(req, "text/plain");
+        return httpd_resp_sendstr(req, "No crash dump stored");
+    }
+
+    char *chunk = (char *)malloc(2048);
+    if (chunk == NULL)
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
+
+    httpd_resp_set_type(req, "application/octet-stream");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"coredump.bin\"");
+
+    esp_err_t err = ESP_OK;
+    for (size_t offset = 0; offset < size && err == ESP_OK; offset += 2048)
+    {
+        size_t len = (size - offset) < 2048 ? (size - offset) : 2048;
+        err = esp_flash_read(NULL, chunk, addr + offset, len);
+        if (err == ESP_OK)
+            err = httpd_resp_send_chunk(req, chunk, len);
+    }
+    free(chunk);
+
+    if (err != ESP_OK)
+        return ESP_FAIL; // connection is closed by the server
+    return httpd_resp_send_chunk(req, NULL, 0);
+#else
+    httpd_resp_set_type(req, "text/plain");
+    return httpd_resp_sendstr(req, "Crash dump not enabled in this firmware");
+#endif
+}
+
 void SystemWatchdogLogLastState(void)
 {
     esp_reset_reason_t resetReason = esp_reset_reason();
@@ -120,6 +224,8 @@ void SystemWatchdogLogLastState(void)
         else if (s_rtc.reason == SYSWD_REASON_LOW_HEAP)
             LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Last reboot was triggered by the watchdog: memory too low or too fragmented");
     }
+
+    logCoreDumpSummary(resetReason);
 
     uint32_t rebootCount = valid ? s_rtc.rebootCount : 0;
     if (rebootCount > 0)

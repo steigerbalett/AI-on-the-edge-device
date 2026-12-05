@@ -1960,5 +1960,10 @@ void register_server_main_flow_task_uri(httpd_handle_t server)
     camuri.user_ctx = NULL;
     httpd_register_uri_handler(server, &camuri);
 
+    camuri.uri = "/coredump";
+    camuri.handler = APPLY_BASIC_AUTH_FILTER(SystemWatchdogCoreDumpHandler);
+    camuri.user_ctx = NULL;
+    httpd_register_uri_handler(server, &camuri);
+
     /** when adding a new handler, make sure to increment the value for config.max_uri_handlers in `main/server_main.cpp` */
 }

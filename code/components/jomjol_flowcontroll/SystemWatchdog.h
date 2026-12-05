@@ -70,4 +70,9 @@ void SystemWatchdogGetHeap(syswd_heap_t *heap);
 /* Number of reboots triggered by the watchdog since power on (kept in RTC memory) */
 uint32_t SystemWatchdogGetRebootCount(void);
 
+/* GET /coredump: download the crash dump from flash (decode with the matching firmware.elf),
+   /coredump?erase=1 deletes it */
+#include "esp_http_server.h"
+esp_err_t SystemWatchdogCoreDumpHandler(httpd_req_t *req);
+
 #endif // SYSTEMWATCHDOG_H

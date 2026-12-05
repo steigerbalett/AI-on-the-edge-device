@@ -199,3 +199,10 @@ CONFIG_COMPILER_DISABLE_DEFAULT_ERRORS=y
 # TLS (MQTT over TLS, HTTPS) buffers in PSRAM instead of internal RAM: a TLS connection needs ~40 KB in one block,
 # which fails after some days when the internal RAM is fragmented
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+
+# Crash dump (backtrace of all tasks) in the "coredump" partition, survives the reboot.
+# Summary in the log after the reboot, download via /coredump
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+CONFIG_ESP_COREDUMP_CHECKSUM_SHA256=y
+CONFIG_ESP_COREDUMP_CHECK_BOOT=y

@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Crash dump: new partition table with a 64 KB `coredump` partition and 84 KB larger app partitions (needs a USB flash once). After a crash the log shows task, PC and backtrace, the full dump can be downloaded via `/coredump` (`/coredump?erase=1` deletes it)
 - Setup: minimal captive portal, only when `wlan.ini` is missing (open AP `AI-on-the-Edge`, every DNS name points to the device, the form writes `wlan.ini` and restarts). A missing `config.ini` no longer starts the access point.
 - Home Assistant: send discovery and static topics again after an MQTT reconnect and when Home Assistant publishes `online` to `homeassistant/status`; TLS buffers in PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC`)
 - Port to ESP-IDF 6.1.1 (platform espressif32 9.0.0): mqtt and cJSON from the component registry, driver components, SPI2_HOST, RMT channel count, Wi-Fi reason codes
