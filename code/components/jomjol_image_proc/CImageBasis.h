@@ -16,7 +16,7 @@
 
 #include "../stb/stb_image.h"
 #include "../stb/stb_image_write.h"
-#include "../stb/stb_image_resize.h"
+#include "../stb/deprecated/stb_image_resize.h" // stb moved v1 to deprecated/; v1 kept so resized ROI pixels (CNN input) stay identical
 
 #include "esp_heap_caps.h"
 
