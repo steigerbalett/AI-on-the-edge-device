@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Setup: minimal captive portal, only when `wlan.ini` is missing (open AP `AI-on-the-Edge`, every DNS name points to the device, the form writes `wlan.ini` and restarts). A missing `config.ini` no longer starts the access point.
 - Home Assistant: send discovery and static topics again after an MQTT reconnect and when Home Assistant publishes `online` to `homeassistant/status`; TLS buffers in PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC`)
 - Port to ESP-IDF 6.1.1 (platform espressif32 9.0.0): mqtt and cJSON from the component registry, driver components, SPI2_HOST, RMT channel count, Wi-Fi reason codes
 - System watchdog: reboot if the flow hangs or the memory stays too low/fragmented, keep heap + flow step before a crash in RTC memory and log it after the reboot, internal RAM in MQTT (`freeMemInternal`, `largestBlockInternal`) and /metrics
