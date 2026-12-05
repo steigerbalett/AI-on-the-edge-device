@@ -9,6 +9,7 @@
 #include "mqtt_client.h"
 #include "ClassLogFile.h"
 #include "MainFlowControl.h"
+#include "server_mqtt.h"
 #include "cJSON.h"
 #include "../../include/defines.h"
 #include <mutex>
@@ -423,6 +424,17 @@ bool mqtt_handler_flow_start(std::string _topic, char* _data, int _data_len)
     return ESP_OK;
 }
 
+/* Home Assistant publishes "online" to homeassistant/status after its start. Static topics (fwVersion, IP, ...) are
+   only sent once and are lost if they are not retained -> send discovery and static topics again */
+bool mqtt_handler_ha_status(std::string _topic, char* _data, int _data_len)
+{
+    if (_data != NULL && _data_len == 6 && strncmp(_data, "online", 6) == 0) {
+        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Home Assistant is online -> send discovery and static topics after the next round");
+        scheduleDiscoveryAndStaticTopics();
+    }
+    return ESP_OK;
+}
+
 bool mqtt_handler_set_prevalue(std::string _topic, char* _data, int _data_len) 
 {
     //ESP_LOGD(TAG, "Handler called: topic %s, data %.*s", _topic.c_str(), _data_len, _data);
@@ -486,6 +498,12 @@ void MQTTconnected(){
 
         std::function<bool(std::string topic, char* data, int data_len)> subHandler2 = mqtt_handler_set_prevalue;     
         MQTTregisterSubscribeFunction(maintopic + "/ctrl/set_prevalue", subHandler2);      // subcribe to maintopic/ctrl/set_prevalue
+
+        std::function<bool(std::string topic, char* data, int data_len)> subHandler3 = mqtt_handler_ha_status;
+        MQTTregisterSubscribeFunction("homeassistant/status", subHandler3);                  // Home Assistant birth message
+
+        // After a reconnect (broker restart, WLAN loss) send discovery and static topics again
+        scheduleDiscoveryAndStaticTopics();
 
        {
             std::lock_guard<std::mutex> lock(subscribeFunctionMutex);

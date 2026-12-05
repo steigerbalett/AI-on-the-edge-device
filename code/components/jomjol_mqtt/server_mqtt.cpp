@@ -330,6 +330,11 @@ esp_err_t scheduleSendingDiscovery_and_static_Topics(httpd_req_t *req) {
 }
 
 
+void scheduleDiscoveryAndStaticTopics(void) {
+    sendingOf_DiscoveryAndStaticTopics_scheduled = true;
+}
+
+
 esp_err_t sendDiscovery_and_static_Topics(void) {
     bool success = false;
 

@@ -24,6 +24,7 @@ bool publishSystemData(int qos);
 std::string getTimeUnit(void);
 void GotConnected(std::string maintopic, bool SetRetainFlag);
 esp_err_t sendDiscovery_and_static_Topics(void);
+void scheduleDiscoveryAndStaticTopics(void); // sent after the next round
 
 std::string createNodeId(std::string &topic);
 

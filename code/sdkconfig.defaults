@@ -196,3 +196,6 @@ CONFIG_PM_ENABLE=y
 # ESP-IDF 6: warnings are no longer errors by default only with this option (as in ESP-IDF 5)
 CONFIG_COMPILER_DISABLE_DEFAULT_ERRORS=y
 
+# TLS (MQTT over TLS, HTTPS) buffers in PSRAM instead of internal RAM: a TLS connection needs ~40 KB in one block,
+# which fails after some days when the internal RAM is fragmented
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y

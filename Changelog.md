@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Home Assistant: send discovery and static topics again after an MQTT reconnect and when Home Assistant publishes `online` to `homeassistant/status`; TLS buffers in PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC`)
 - Port to ESP-IDF 6.1.1 (platform espressif32 9.0.0): mqtt and cJSON from the component registry, driver components, SPI2_HOST, RMT channel count, Wi-Fi reason codes
 - System watchdog: reboot if the flow hangs or the memory stays too low/fragmented, keep heap + flow step before a crash in RTC memory and log it after the reboot, internal RAM in MQTT (`freeMemInternal`, `largestBlockInternal`) and /metrics
 - Update platform espressif32 to 6.13.0 (ESP-IDF 5.5.3), esp32-camera 2.2.0, esp-tflite-micro 1.4.4, esp-nn 1.6.0, mdns 1.15.1, stb
