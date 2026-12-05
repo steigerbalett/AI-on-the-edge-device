@@ -315,7 +315,9 @@ void CCamera::ledc_init(void)
 int CCamera::SetLEDIntensity(int _intrel)
 {
     // CCstatus.ImageLedIntensity = (int)(std::min(std::max((float)0, _intrel), (float)100) / 100 * 8191)
-    Camera.LedIntensity = (int)((float)(std::min(std::max(0, _intrel), 100)) / 100 * 8191);
+    // Integer math: this runs in a global constructor (CCamera()), before the scheduler starts.
+    // On ESP-IDF 5.5 the FPU is not yet enabled there and a float operation panics (coprocessor exception).
+    Camera.LedIntensity = std::min(std::max(0, _intrel), 100) * 8191 / 100;
     ESP_LOGD(TAG, "Set led_intensity to %i of 8191", Camera.LedIntensity);
     return Camera.LedIntensity;
 }

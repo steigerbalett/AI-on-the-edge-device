@@ -285,7 +285,10 @@ extern "C" void app_main(void)
 
     // Init external PSRAM
     // ********************************************
-    esp_err_t PSRAMStatus = esp_psram_init();
+    // PSRAM is already initialized at startup (CONFIG_SPIRAM_BOOT_INIT). ESP-IDF >= 5.5 no longer ignores a
+    // second esp_psram_init(): it maps the PSRAM again ("0MB is mapped") and breaks every PSRAM buffer,
+    // e.g. the FATFS buffers -> config.ini/wlan.ini are "not found" and the device starts the setup AP.
+    esp_err_t PSRAMStatus = esp_psram_is_initialized() ? ESP_OK : esp_psram_init();
     if (PSRAMStatus == ESP_FAIL)
     { 
         // ESP_FAIL -> Failed to init PSRAM
