@@ -21,6 +21,7 @@
 #include "ClassControllCamera.h"
 
 #include "ClassFlowControll.h"
+#include "SystemWatchdog.h"
 
 #include "ClassLogFile.h"
 #include "server_GPIO.h"
@@ -214,6 +215,7 @@ void DeleteMainFlowTask(void)
 
     if (xHandletask_autodoFlow != NULL)
     {
+        SystemWatchdogSetFlowInterval(0); // flow is stopped on purpose -> no flow watchdog
         vTaskDelete(xHandletask_autodoFlow);
         xHandletask_autodoFlow = NULL;
     }
@@ -552,6 +554,13 @@ esp_err_t handler_openmetrics(httpd_req_t *req)
 
         // memory info
         response += createMetric(metricNamePrefix + "_memory_heap_free_bytes", "available heap memory", "gauge", std::to_string(getESPHeapSize())); 
+        syswd_heap_t heap;
+        SystemWatchdogGetHeap(&heap);
+        response += createMetric(metricNamePrefix + "_memory_internal_free_bytes", "available internal RAM", "gauge", std::to_string(heap.intFree));
+        response += createMetric(metricNamePrefix + "_memory_internal_largest_block_bytes", "largest free block of internal RAM (fragmentation)", "gauge", std::to_string(heap.intLargest));
+        response += createMetric(metricNamePrefix + "_memory_internal_min_free_bytes", "lowest available internal RAM since boot", "gauge", std::to_string(heap.intMinFree));
+        response += createMetric(metricNamePrefix + "_memory_psram_largest_block_bytes", "largest free block of PSRAM (fragmentation)", "gauge", std::to_string(heap.spiLargest));
+        response += createMetric(metricNamePrefix + "_watchdog_reboots_total", "reboots triggered by the watchdog since power on", "counter", std::to_string(SystemWatchdogGetRebootCount()));
 
         // device uptime
         response += createMetric(metricNamePrefix + "_uptime_seconds", "device uptime in seconds", "gauge", std::to_string((long)getUpTime())); 
@@ -1728,6 +1737,7 @@ void task_autodoFlow(void *pvParameter)
     if (autostartIsEnabled)
     {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Starting Flow...");
+        SystemWatchdogSetFlowInterval(auto_interval);
     }
     else
     {
@@ -1751,6 +1761,7 @@ void task_autodoFlow(void *pvParameter)
         time_t roundStartTime = getUpTime();
 
         std::string _zw = "Round #" + std::to_string(++countRounds) + " started";
+        SystemWatchdogRoundStart(countRounds);
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, _zw);
 
         fr_start = esp_timer_get_time();
@@ -1785,6 +1796,10 @@ void task_autodoFlow(void *pvParameter)
 
         // Round finished -> Logfile
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Round #" + std::to_string(countRounds) + " completed (" + std::to_string(getUpTime() - roundStartTime) + " seconds)");
+
+        // Watchdog: round finished, reboot in a planned way if the memory stays too low
+        SystemWatchdogRoundDone(countRounds);
+        SystemWatchdogCheckHeap();
 
         // CPU Temp -> Logfile
         LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "CPU Temperature: " + std::to_string((int)temperatureRead()) + "°C");
@@ -1842,6 +1857,8 @@ void InitializeFlowTask(void)
     ResetFlowControlState();
 
     ESP_LOGD(TAG, "getESPHeapInfo: %s", getESPHeapInfo().c_str());
+
+    SystemWatchdogStart();
 
     uint32_t stackSize = 16 * 1024;
     xReturned = xTaskCreatePinnedToCore(&task_autodoFlow, "task_autodoFlow", stackSize, NULL, tskIDLE_PRIORITY + 2, &xHandletask_autodoFlow, 0);

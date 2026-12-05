@@ -21,6 +21,7 @@
 
 #include "server_main.h"
 #include "MainFlowControl.h"
+#include "SystemWatchdog.h"
 #include "server_file.h"
 #include "server_ota.h"
 #include "time_sntp.h"
@@ -411,6 +412,7 @@ extern "C" void app_main(void)
     {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Reset reason: " + getResetReason());
     }
+    SystemWatchdogLogLastState(); // heap, uptime and flow step before the last reset
 
 #ifdef HEAP_TRACING_MAIN_START
     ESP_ERROR_CHECK(heap_trace_stop());

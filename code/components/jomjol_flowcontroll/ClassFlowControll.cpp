@@ -1,4 +1,5 @@
 #include "ClassFlowControll.h"
+#include "SystemWatchdog.h"
 
 #include "connect_wlan.h"
 #include "read_wlanini.h"
@@ -395,6 +396,7 @@ void ClassFlowControll::setStatus(const std::string &_status, const std::string 
     std::lock_guard<std::mutex> lock(statusMutex);
     aktstatus = _status;
     aktstatusWithTime = _statusWithTime;
+    SystemWatchdogSetStep(_status.c_str()); // last flow step survives a crash (RTC memory)
 }
 
 void ClassFlowControll::setActStatus(std::string _aktstatus)

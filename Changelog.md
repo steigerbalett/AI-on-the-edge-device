@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- System watchdog: reboot if the flow hangs or the memory stays too low/fragmented, keep heap + flow step before a crash in RTC memory and log it after the reboot, internal RAM in MQTT (`freeMemInternal`, `largestBlockInternal`) and /metrics
 - Update platform espressif32 to 6.13.0 (ESP-IDF 5.5.3), esp32-camera 2.2.0, esp-tflite-micro 1.4.4, esp-nn 1.6.0, mdns 1.15.1, stb
 - feat(postprocessing): support rolling last digits (ContinuousLastDigit) [#4191](https://github.com/jomjol/AI-on-the-edge-device/pull/4191)
 - Use unsigned literal for camera power-down pin bit mask [#4186](https://github.com/jomjol/AI-on-the-edge-device/pull/4186)

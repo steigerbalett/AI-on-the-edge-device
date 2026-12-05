@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "ClassLogFile.h"
 #include "connect_wlan.h"
 #include "read_wlanini.h"
@@ -183,6 +184,8 @@ bool MQTThomeassistantDiscovery(int qos) {
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "fwVersion",       "Firmware Version",  "application-outline",      "",    "",                "",            "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "hostname",        "Hostname",          "network-outline",          "",    "",                "",            "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "freeMem",         "Free Memory",       "memory",                   "B",   "",                "measurement", "diagnostic", qos);
+    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "freeMemInternal", "Free Internal Memory", "memory",                "B",   "",                "measurement", "diagnostic", qos);
+    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "largestBlockInternal", "Largest Internal Memory Block", "memory",  "B",   "",                "measurement", "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "wifiRSSI",        "Wi-Fi RSSI",        "wifi",                     "dBm", "signal_strength", "",            "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "CPUtemp",         "CPU Temperature",   "thermometer",              "°C",  "temperature",     "measurement", "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "interval",        "Interval",          "clock-time-eight-outline", "min",  "",               "measurement", "diagnostic", qos);
@@ -258,6 +261,13 @@ bool publishSystemData(int qos) {
     
     sprintf(tmp_char, "%lu", (long) getESPHeapSize());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "freeMem", std::string(tmp_char), qos, retainFlag);
+
+    // Internal RAM: free and largest block show leaks and fragmentation (PSRAM hides them in freeMem)
+    sprintf(tmp_char, "%lu", (unsigned long)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
+    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "freeMemInternal", std::string(tmp_char), qos, retainFlag);
+
+    sprintf(tmp_char, "%lu", (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
+    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "largestBlockInternal", std::string(tmp_char), qos, retainFlag);
 
     sprintf(tmp_char, "%d", get_WIFI_RSSI());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "wifiRSSI", std::string(tmp_char), qos, retainFlag);
