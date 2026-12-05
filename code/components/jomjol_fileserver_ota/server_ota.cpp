@@ -1,4 +1,5 @@
 #include "server_ota.h"
+#include <dirent.h>
 
 #include <string>
 #include "string.h"
@@ -77,12 +78,29 @@ void task_do_Update_ZIP(void *pvParameter)
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Files unzipped.");
 
         /* ZIP file got extracted, replace the old html folder with the new one */
-        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Renaming folder " + outHtml + " to " + outHtmlOld + "...");
-        RenameFolder(outHtml, outHtmlOld);
-        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Renaming folder " + outHtmlTmp + " to " + outHtml + "...");
-        RenameFolder(outHtmlTmp, outHtml);
-        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Deleting folder " + outHtmlOld + "...");
-        removeFolder(outHtmlOld.c_str(), TAG);
+        /* Only swap if the new web UI was extracted, and never end up without an html folder: the rename result
+           was ignored before, so a failed rename left the device without web UI (idea from the pwsh fork, f0fa433d) */
+        DIR *newHtml = opendir(outHtmlTmp.c_str());
+        if (newHtml != NULL) {
+            closedir(newHtml);
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Renaming folder " + outHtml + " to " + outHtmlOld + "...");
+            bool oldMoved = RenameFolder(outHtml, outHtmlOld);
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Renaming folder " + outHtmlTmp + " to " + outHtml + "...");
+            if (RenameFolder(outHtmlTmp, outHtml)) {
+                LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Deleting folder " + outHtmlOld + "...");
+                removeFolder(outHtmlOld.c_str(), TAG);
+            }
+            else {
+                LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "New web UI could not be moved to " + outHtml + ", keeping the old one");
+                if (oldMoved && !RenameFolder(outHtmlOld, outHtml)) {
+                    LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Old web UI could not be restored, it is in " + outHtmlOld);
+                }
+                removeFolder(outHtmlTmp.c_str(), TAG);
+            }
+        }
+        else {
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, "No web UI in the update, keeping the current one");
+        }
 
         if (retfirmware.length() > 0)
         {

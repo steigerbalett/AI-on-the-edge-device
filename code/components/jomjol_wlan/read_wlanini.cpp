@@ -45,8 +45,61 @@ std::vector<string> ZerlegeZeileWLAN(std::string input, std::string _delimiter =
 }
 
 
+
+/* Write wlan.ini without a window in which a power loss leaves a truncated file (idea from the pwsh fork, 30a8e99e):
+   write <fn>.new, keep the old file as <fn>.old, then swap. RecoverWlanIni() repairs an interrupted swap. */
+static bool writeWlanIniAtomic(const std::string &fn, const std::vector<std::string> &lines)
+{
+    std::string fnNew = fn + ".new";
+    std::string fnOld = fn + ".old";
+
+    FILE *pFile = fopen(fnNew.c_str(), "w");
+    if (pFile == NULL) {
+        return false;
+    }
+    bool ok = true;
+    for (const std::string &l : lines) {
+        ok = ok && (fputs(l.c_str(), pFile) >= 0);
+    }
+    ok = (fclose(pFile) == 0) && ok;
+    if (!ok) {
+        remove(fnNew.c_str());
+        return false;
+    }
+
+    remove(fnOld.c_str());
+    if (rename(fn.c_str(), fnOld.c_str()) != 0 || rename(fnNew.c_str(), fn.c_str()) != 0) {
+        RecoverWlanIni(fn);
+        return false;
+    }
+    remove(fnOld.c_str());
+    return true;
+}
+
+void RecoverWlanIni(std::string fn)
+{
+    FILE *f = fopen(fn.c_str(), "r");
+    if (f != NULL) {
+        fclose(f);
+        return;
+    }
+    std::string candidates[2] = {fn + ".new", fn + ".old"}; // .new is complete once it was closed (before the swap)
+    for (const std::string &c : candidates) {
+        f = fopen(c.c_str(), "r");
+        if (f != NULL) {
+            fclose(f);
+            if (rename(c.c_str(), fn.c_str()) == 0) {
+                LogFile.WriteToFile(ESP_LOG_WARN, TAG, "wlan.ini restored from " + c);
+                return;
+            }
+        }
+    }
+}
+
 int LoadWlanFromFile(std::string fn)
 {
+    RecoverWlanIni(fn);
+
     std::string line = "";
     std::string tmp = "";
     std::vector<string> splitted;
@@ -274,18 +327,11 @@ bool ChangeHostName(std::string fn, std::string _newhostname)
     }
     fclose(pFile);
 
-    pFile = fopen(fn.c_str(), "w+");
-    if (pFile == NULL) {
-        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ChangeHostName: Unable to open file wlan.ini (write)"); 
+    if (!writeWlanIniAtomic(fn, neuesfile)) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ChangeHostName: Unable to write file wlan.ini"); 
         return false;
     }
-
-    for (int i = 0; i < neuesfile.size(); ++i)
-    {
-        //ESP_LOGD(TAG, "%s", neuesfile[i].c_str());
-        fputs(neuesfile[i].c_str(), pFile);
-    }
-    fclose(pFile);
+    
 
     ESP_LOGD(TAG, "ChangeHostName done");
 
@@ -377,19 +423,12 @@ bool ChangeRSSIThreshold(std::string fn, int _newrssithreshold)
 
     fclose(pFile);
 
-    pFile = fopen(fn.c_str(), "w+");
-    if (pFile == NULL) {
-        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ChangeRSSIThreshold: Unable to open file wlan.ini (write)"); 
+    if (!writeWlanIniAtomic(fn, neuesfile)) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ChangeRSSIThreshold: Unable to write file wlan.ini"); 
         return false;
     }
 
-    for (int i = 0; i < neuesfile.size(); ++i)
-    {
-        //ESP_LOGD(TAG, "%s", neuesfile[i].c_str());
-        fputs(neuesfile[i].c_str(), pFile);
-    }
-
-    fclose(pFile);
+    
 
     ESP_LOGD(TAG, "ChangeRSSIThreshold done");
 

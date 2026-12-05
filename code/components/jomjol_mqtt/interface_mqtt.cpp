@@ -53,7 +53,7 @@ bool MQTTPublish(std::string _key, std::string _content, int qos, bool retained_
     }
 
     if (failedOnRound == getCountFlowRounds()) {    // we already failed in this round, do not retry until the next round
-        return true; // Fail quietly
+        return false; // quietly, but report the failure so discovery/static topics get sent again (idea from the pwsh fork, 4642c8ee)
     }
 
     #ifdef DEBUG_DETAIL_ON  

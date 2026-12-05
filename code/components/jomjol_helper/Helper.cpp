@@ -4,6 +4,7 @@
 #include "freertos/task.h"
 
 #include "Helper.h"
+#include <errno.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -434,7 +435,12 @@ bool RenameFolder(string from, string to)
 	}
 
 	closedir(fpSourceFolder);
-	rename(from.c_str(), to.c_str());
+
+	if (rename(from.c_str(), to.c_str()) != 0)
+	{
+		ESP_LOGE(TAG, "RenameFolder: %s -> %s failed (errno %d)", from.c_str(), to.c_str(), errno);
+		return false;
+	}
 
 	return true;
 }

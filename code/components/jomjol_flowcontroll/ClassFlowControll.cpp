@@ -1,4 +1,5 @@
 #include "ClassFlowControll.h"
+#include "esp_timer.h"
 #include "SystemWatchdog.h"
 
 #include "connect_wlan.h"
@@ -433,7 +434,12 @@ bool ClassFlowControll::doFlow(string time)
         LogFile.WriteHeapInfo("ClassFlowControll::doFlow - Start");
     #endif
 
+    // Time per step for one INFO line per round (idea from the pwsh fork, 92fc6c8c)
+    int64_t roundStartUs = esp_timer_get_time();
+    std::string roundSteps;
+
     for (int i = 0; i < FlowControll.size(); ++i) {
+        int64_t stepStartUs = esp_timer_get_time();
         zw_time = getCurrentTimeString("%H:%M:%S");
         std::string status = TranslateAktstatus(FlowControll[i]->name());
         setStatus(status, status + " (" + zw_time + ")");
@@ -461,11 +467,19 @@ bool ClassFlowControll::doFlow(string time)
         else {
             result = true;
         }
+
+        std::string stepName = FlowControll[i]->name();
+        if (stepName.rfind("ClassFlow", 0) == 0) {
+            stepName = stepName.substr(9);
+        }
+        roundSteps += (roundSteps.empty() ? "" : ", ") + stepName + " " + to_string((esp_timer_get_time() - stepStartUs) / 1000) + " ms";
         
         #ifdef DEBUG_DETAIL_ON  
             LogFile.WriteHeapInfo("ClassFlowControll::doFlow");
         #endif
     }
+
+    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Round timing: total " + to_string((esp_timer_get_time() - roundStartUs) / 1000) + " ms (" + roundSteps + ")");
 
     zw_time = getCurrentTimeString("%H:%M:%S");
     setStatus("Flow finished", std::string("Flow finished (") + zw_time + ")");

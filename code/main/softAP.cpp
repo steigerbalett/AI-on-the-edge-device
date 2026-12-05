@@ -30,6 +30,7 @@
 
 #include "ClassLogFile.h"
 #include "Helper.h"
+#include "read_wlanini.h"
 #include "statusled.h"
 
 static const char *TAG = "WIFI AP";
@@ -71,6 +72,11 @@ static void task_captive_dns(void *pvParameter)
         struct sockaddr_in client = {};
         socklen_t clientLen = sizeof(client);
         int len = recvfrom(sock, buf, sizeof(buf) - 16, 0, (struct sockaddr *)&client, &clientLen);
+        if (len < 0)
+        {
+            vTaskDelay(pdMS_TO_TICKS(100)); // transient socket error: back off instead of spinning
+            continue;
+        }
         if (len < 12)
             continue;
 
@@ -314,15 +320,49 @@ static void wifi_init_softAP(void)
     ESP_LOGI(TAG, "Access point \"%s\" started, setup page: " PORTAL_URL, EXAMPLE_ESP_WIFI_SSID);
 }
 
+/* true if wlan.ini contains a non-empty "ssid = ..." line */
+static bool wlanIniHasSsid(void)
+{
+    FILE *f = fopen(WLAN_CONFIG_FILE, "r");
+    if (f == NULL)
+        return false;
+
+    bool found = false;
+    char line[160];
+    while (!found && fgets(line, sizeof(line), f) != NULL)
+    {
+        std::string l = trim(std::string(line));
+        if (l.empty() || l[0] == ';' || toUpper(l.substr(0, 4)) != "SSID")
+            continue;
+        size_t eq = l.find('=');
+        if (eq == std::string::npos || trim(l.substr(4, eq - 4)) != "")
+            continue;
+        std::string v = trim(l.substr(eq + 1));
+        if (v.length() >= 2 && v.front() == '"' && v.back() == '"')
+            v = v.substr(1, v.length() - 2);
+        found = !v.empty();
+    }
+    fclose(f);
+    return found;
+}
+
 void CheckStartAPMode()
 {
     if (!FileExists(CONFIG_FILE))
         LogFile.WriteToFile(ESP_LOG_WARN, TAG, "config.ini not found: upload or create the configuration in the web interface");
 
-    if (FileExists(WLAN_CONFIG_FILE))
-        return;
+    RecoverWlanIni(WLAN_CONFIG_FILE); // an interrupted rewrite left wlan.ini.new / wlan.ini.old
 
-    LogFile.WriteToFile(ESP_LOG_WARN, TAG, "wlan.ini not found -> starting setup access point \"" EXAMPLE_ESP_WIFI_SSID "\" (captive portal)");
+    if (FileExists(WLAN_CONFIG_FILE))
+    {
+        if (wlanIniHasSsid())
+            return;
+        LogFile.WriteToFile(ESP_LOG_WARN, TAG, "wlan.ini has no SSID -> starting setup access point \"" EXAMPLE_ESP_WIFI_SSID "\" (captive portal)");
+    }
+    else
+    {
+        LogFile.WriteToFile(ESP_LOG_WARN, TAG, "wlan.ini not found -> starting setup access point \"" EXAMPLE_ESP_WIFI_SSID "\" (captive portal)");
+    }
     StatusLED(AP_OR_OTA, 2, true);
 
     wifi_init_softAP();

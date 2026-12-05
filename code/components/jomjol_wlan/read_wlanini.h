@@ -21,6 +21,7 @@ extern struct wlan_config wlan_config;
 
 
 int LoadWlanFromFile(std::string fn);
+void RecoverWlanIni(std::string fn); // repair an interrupted wlan.ini rewrite
 bool ChangeHostName(std::string fn, std::string _newhostname);
 bool ChangeRSSIThreshold(std::string fn, int _newrssithreshold);
 
