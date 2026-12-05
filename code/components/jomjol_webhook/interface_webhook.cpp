@@ -193,6 +193,8 @@ static esp_err_t http_event_handler(esp_http_client_event_t *evt)
         case HTTP_EVENT_REDIRECT:
             LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "HTTP Redirect");
             break;
+        default: // newer ESP-IDF versions add events (ON_STATUS_CODE, ON_HEADERS_COMPLETE)
+            break;
     }
     return ESP_OK;
 }

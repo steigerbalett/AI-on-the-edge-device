@@ -462,7 +462,7 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
 			}
 			else if (disconn->reason == WIFI_REASON_AUTH_EXPIRE ||
 					 disconn->reason == WIFI_REASON_AUTH_FAIL || 
-					 disconn->reason == WIFI_REASON_NOT_AUTHED ||
+					 disconn->reason == WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA || // = 6, old name WIFI_REASON_NOT_AUTHED (removed in ESP-IDF 6)
 					 disconn->reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || 
 					 disconn->reason == WIFI_REASON_HANDSHAKE_TIMEOUT) {
 				LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Disconnected (" + std::to_string(disconn->reason) + ", Auth fail)");

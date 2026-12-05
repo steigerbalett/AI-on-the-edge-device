@@ -4,6 +4,7 @@
 #include "string.h"
 
 #include "esp_camera.h"
+#include "driver/gpio.h" // ESP-IDF 6: no longer included through esp_camera.h
 #include "ClassControllCamera.h"
 #include "MainFlowControl.h"
 

@@ -192,3 +192,7 @@ CONFIG_SPIRAM_BANKSWITCH_ENABLE=n
 #CONFIG_SPIRAM_BANKSWITCH_RESERVE is not set
 
 CONFIG_PM_ENABLE=y
+
+# ESP-IDF 6: warnings are no longer errors by default only with this option (as in ESP-IDF 5)
+CONFIG_COMPILER_DISABLE_DEFAULT_ERRORS=y
+

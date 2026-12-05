@@ -43,7 +43,12 @@
 
 namespace detail {
 
+#if defined(SOC_RMT_GROUPS) && defined(SOC_RMT_CHANNELS_PER_GROUP)
 constexpr const int CHANNEL_COUNT = SOC_RMT_GROUPS * SOC_RMT_CHANNELS_PER_GROUP;
+#else
+// ESP-IDF 6 moved these caps to hal/rmt_ll.h (RMT_LL_INST_NUM * RMT_LL_CHANS_PER_INST): 8 on ESP32 and ESP32-S3
+constexpr const int CHANNEL_COUNT = 8;
+#endif
 
 class RmtDriver;
 

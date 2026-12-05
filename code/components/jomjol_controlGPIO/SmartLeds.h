@@ -222,7 +222,7 @@ private:
 #define _SMARTLEDS_SPI_HOST SPI2_HOST
 #define _SMARTLEDS_SPI_DMA_CHAN SPI_DMA_CH_AUTO
 #else
-#define _SMARTLEDS_SPI_HOST HSPI_HOST
+#define _SMARTLEDS_SPI_HOST SPI2_HOST // = HSPI_HOST on ESP32, the old name is gone in ESP-IDF 6
 #define _SMARTLEDS_SPI_DMA_CHAN 1
 #endif
 
