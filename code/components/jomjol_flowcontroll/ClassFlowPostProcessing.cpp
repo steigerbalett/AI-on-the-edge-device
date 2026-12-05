@@ -954,7 +954,10 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
 
         if (findDelimiterPos(NUMBERS[j]->ReturnValue, "N") != std::string::npos) {
             if (PreValueUse && NUMBERS[j]->PreValueOkay) {
-                NUMBERS[j]->ReturnValue = ErsetzteN(NUMBERS[j]->ReturnValue, NUMBERS[j]->PreValue); 
+                double tolerance = std::max(2.0, (double)NUMBERS[j]->ChangeRateThreshold) / pow(10, NUMBERS[j]->Nachkomma);
+                NUMBERS[j]->ReturnValue = ErsetzteN(NUMBERS[j]->ReturnValue, NUMBERS[j]->PreValue, NUMBERS[j]->AllowNegativeRates, tolerance);
+                LogFile.WriteToFile(ESP_LOG_INFO, TAG, NUMBERS[j]->name + ": unreadable digit calculated: Raw " + NUMBERS[j]->ReturnRawValue +
+                                    " -> " + NUMBERS[j]->ReturnValue + " (previous value " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + ")");
             }
             else {
                 string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText;
@@ -1187,34 +1190,113 @@ string ClassFlowPostProcessing::getReadoutParam(bool _rawValue, bool _noerror, i
     return NUMBERS[_number]->ReturnValue;
 }
 
-string ClassFlowPostProcessing::ErsetzteN(string input, double _prevalue) {
-    int posN, posPunkt;
-    int pot, ziffer;
-    float zw;
+/* Replace unreadable digits ('N') with the digits calculated from the previous value and the readable digits.
+   A counter only counts up, so the smallest candidate that is not below the previous value (minus a small tolerance
+   for reading noise) is used. This also handles a carry into the hidden digit:
+   previous 123.4598, read 12N.0012 -> 124.0012 (copying the digit of the previous value would give 123.0012).
+   With negative rates allowed the candidate closest to the previous value is used.
+   Up to 3 unreadable digits are calculated (1000 candidates), more are copied from the previous value. */
+string ClassFlowPostProcessing::ErsetzteN(string input, double _prevalue, bool _allowNegative, double _tolerance) {
+    size_t posPunkt = input.find('.');
+    int decimals = (posPunkt == std::string::npos) ? 0 : (int)(input.length() - posPunkt - 1);
 
-    posN = findDelimiterPos(input, "N");
-    posPunkt = findDelimiterPos(input, ".");
-	
-    if (posPunkt == std::string::npos) {
-        posPunkt = input.length();
-    }
-
-    while (posN != std::string::npos) {
-        if (posN < posPunkt) {
-            pot = posPunkt - posN - 1;
+    std::string digits;
+    std::vector<int> posN; // positions in digits, 0 = most significant
+    for (char c : input) {
+        if (c == '.') {
+            continue;
+        }
+        if (c == 'N') {
+            posN.push_back(digits.length());
+            digits += '0';
+        }
+        else if (c >= '0' && c <= '9') {
+            digits += c;
         }
         else {
-            pot = posPunkt - posN;
+            return input; // unexpected character, keep the value as it is (it will be rejected later)
         }
-
-        zw =_prevalue / pow(10, pot);
-        ziffer = ((int) zw) % 10;
-        input[posN] = ziffer + 48;
-
-        posN = findDelimiterPos(input, "N");
     }
 
-    return input;
+    if (posN.empty() || digits.empty() || digits.length() > 17) {
+        return input;
+    }
+
+    double scale = pow(10, decimals);
+    long long prev = llround(_prevalue * scale);
+    long long tol = llround(_tolerance * scale);
+    long long base = std::stoll(digits);
+    int n = posN.size();
+
+    std::vector<long long> weight(n);
+    for (int i = 0; i < n; i++) {
+        weight[i] = (long long)llround(pow(10, (double)(digits.length() - 1 - posN[i])));
+    }
+
+    std::vector<int> best(n, 0);
+
+    if (n <= 3) {
+        long long bestValue = 0;
+        bool found = false;
+        int combinations = (int)llround(pow(10, n));
+
+        for (int k = 0; k < combinations; k++) {
+            long long value = base;
+            int rest = k;
+            for (int i = 0; i < n; i++) {
+                value += (rest % 10) * weight[i];
+                rest /= 10;
+            }
+
+            bool better;
+            if (_allowNegative) {
+                better = !found || llabs(value - prev) < llabs(bestValue - prev);
+            }
+            else if (value >= prev - tol) {
+                better = !found || bestValue < prev - tol || value < bestValue;
+            }
+            else {
+                // below the previous value: only if there is no candidate above it (then the negative rate check rejects it)
+                better = !found || (bestValue < prev - tol && value > bestValue);
+            }
+
+            if (better) {
+                bestValue = value;
+                found = true;
+                rest = k;
+                for (int i = 0; i < n; i++) {
+                    best[i] = rest % 10;
+                    rest /= 10;
+                }
+            }
+        }
+    }
+    else {
+        // too many unreadable digits: use the digits of the previous value
+        std::string prevDigits = std::to_string(llabs(prev));
+        if (prevDigits.length() < digits.length()) {
+            prevDigits.insert(0, digits.length() - prevDigits.length(), '0');
+        }
+        size_t offset = prevDigits.length() - digits.length();
+        for (int i = 0; i < n; i++) {
+            best[i] = prevDigits[offset + posN[i]] - '0';
+        }
+    }
+
+    std::string output = input;
+    int i = 0;
+    for (size_t p = 0, d = 0; p < output.length(); p++) {
+        if (output[p] == '.') {
+            continue;
+        }
+        if (i < n && (int)d == posN[i]) {
+            output[p] = '0' + best[i];
+            i++;
+        }
+        d++;
+    }
+
+    return output;
 }
 
 double ClassFlowPostProcessing::checkDigitConsistency(double input, int _decilamshift, bool _isanalog, double _preValue) {

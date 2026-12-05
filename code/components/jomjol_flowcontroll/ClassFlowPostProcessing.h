@@ -32,7 +32,7 @@ protected:
     bool LoadPreValue(void);
     string ShiftDecimal(string in, int _decShift);
 
-    string ErsetzteN(string, double _prevalue);
+    string ErsetzteN(string, double _prevalue, bool _allowNegative = false, double _tolerance = 0);
     double checkDigitConsistency(double input, int _decilamshift, bool _isanalog, double _preValue);
 
     bool InitNUMBERS();

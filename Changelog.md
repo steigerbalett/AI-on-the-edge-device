@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Unreadable digits (`N`) are calculated from the previous value and the readable digits, including a carry into the hidden digit (previous `123.4598`, read `12N.0012` → `124.0012`; before: `123.0012` and a negative rate error). Integer math instead of float (wrong digits for large values)
 - Crash dump: new partition table with a 64 KB `coredump` partition and 84 KB larger app partitions (needs a USB flash once). After a crash the log shows task, PC and backtrace, the full dump can be downloaded via `/coredump` (`/coredump?erase=1` deletes it)
 - Setup: minimal captive portal, only when `wlan.ini` is missing (open AP `AI-on-the-Edge`, every DNS name points to the device, the form writes `wlan.ini` and restarts). A missing `config.ini` no longer starts the access point.
 - Home Assistant: send discovery and static topics again after an MQTT reconnect and when Home Assistant publishes `online` to `homeassistant/status`; TLS buffers in PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC`)
