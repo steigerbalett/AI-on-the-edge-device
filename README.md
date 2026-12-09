@@ -151,6 +151,70 @@ There are different ways to flash your ESP32:
 
 See the [documentation](https://jomjol.github.io/AI-on-the-edge-device-docs/Installation/) for more information.
 
+### Flashing with esptool (command line)
+[esptool](https://docs.espressif.com/projects/esptool/en/latest/esp32/) is Espressif's official flash tool. It needs Python 3.
+
+**1. Install esptool**
+
+| System | Command |
+|---|---|
+| Windows (PowerShell) | `py -m pip install --upgrade esptool` |
+| Linux / macOS | `python3 -m pip install --upgrade esptool` |
+
+The commands below are written for esptool 5 (`write-flash`, `erase-flash`). On Windows, start every command with `py -m esptool` instead of `esptool`; on Linux/macOS `python3 -m esptool` works if `esptool` is not on the PATH. esptool 4 uses `write_flash` and `erase_flash` with underscores.
+
+**2. Find the serial port**
+- Windows: Device Manager → *Ports (COM & LPT)*, e.g. `COM5` (CH340 or CP210x adapter, the ESP32-CAM-MB board shows up as CH340)
+- Linux: `/dev/ttyUSB0` (your user needs to be in the `dialout` group)
+- macOS: `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*`
+
+**3. Put the ESP32-CAM into download mode**
+- With the ESP32-CAM-MB USB board: hold the **IO0** button, press and release **RST**, then release IO0. Many MB boards do this automatically.
+- With a USB-serial adapter: connect **GPIO0 to GND**, then power up or reset. Remove the bridge after flashing and reset again.
+
+**4. Get the files**
+
+Download `AI-on-the-edge-device__manual-setup__<version>.zip` from the [Releases page](https://github.com/jomjol/AI-on-the-edge-device/releases) and unzip it. It contains:
+
+| File | Address | Content |
+|---|---|---|
+| `bootloader.bin` | `0x1000` | 2nd stage bootloader |
+| `partitions.bin` | `0x8000` | partition table |
+| `firmware.bin` | `0x10000` | the firmware (first OTA slot) |
+| `sd-card.zip` | – | content of the SD card, see [Flashing the SD Card](#flashing-the-sd-card-) |
+
+**5. Erase the flash (recommended for the first installation and after a partition table change)**
+
+```
+esptool --chip esp32 --port COM5 erase-flash
+```
+
+Erasing also removes the OTA selection of an older installation. Without it, the bootloader may keep starting an old firmware from the second OTA slot.
+
+**6. Write the firmware**
+
+```
+esptool --chip esp32 --port COM5 --baud 460800 write-flash --flash-mode dio --flash-freq 40m --flash-size 4MB 0x1000 bootloader.bin 0x8000 partitions.bin 0x10000 firmware.bin
+```
+
+If a single merged image is provided (one `.bin` that contains bootloader, partition table and firmware), it is written to address `0x0` instead:
+
+```
+esptool --chip esp32 --port COM5 --baud 460800 write-flash 0x0 merged-image.bin
+```
+
+Replace `COM5` with your port. After `Hash of data verified.` press **RST** (and remove the GPIO0–GND bridge).
+
+**7. Check the start (optional)**
+
+The boot log can be read with any serial monitor at 115200 baud, e.g. the [Web Installer and Console](https://jomjol.github.io/AI-on-the-edge-device/index.html) or `py -m serial.tools.miniterm COM5 115200` (Windows; installed together with esptool).
+
+**Troubleshooting**
+- `Failed to connect to ESP32: No serial data received`: the board is not in download mode (step 3), or the port is wrong or used by another program (close serial monitors).
+- Errors in the middle of writing: use a lower speed, `--baud 115200`, a shorter USB cable or a different USB port.
+- Brownout or boot loops after flashing: the ESP32-CAM needs a stable 5 V supply with at least 500 mA, PC USB ports and thin cables often are not enough.
+- A browser-based alternative without Python is [ESP Tool (esptool-js)](https://espressif.github.io/esptool-js/): *Connect*, add the files with the addresses from the table above (or the merged image at `0x0`), *Program*.
+
 ---
 
 <br>
