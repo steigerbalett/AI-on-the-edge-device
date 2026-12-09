@@ -147,6 +147,10 @@
 		
         <tr>
             <td colspan="3"><input type="checkbox" id="CCW" name="CCW" value="0" onclick="changeCCW()" unchecked tabindex=8><label for="CCW">Counter clockwise rotation (CCW)</label></td>
+        </tr>
+        <tr>
+            <td colspan="3"><input type="checkbox" id="Hidden" name="Hidden" value="0" onclick="changeHidden()" unchecked tabindex=9><label for="Hidden">Pointer covered / not readable: calculate it from the next higher pointer</label>
+                <div style="font-size: 0.85em; color: grey; margin-left: 24px;">The position of the higher pointer between two marks shows where this pointer stands, the next lower pointer corrects it. Not possible for the first pointer.</div></td>
         </tr>		
     </table>		 
 </div>
@@ -342,6 +346,21 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         UpdateROIs();
     }
 
+    function changeHidden() {
+        var sel = document.getElementById("Numbers_value1");
+        var _number = sel.options[sel.selectedIndex].text;
+
+        ROIInfo = getROIInfo("analog", _number);
+        aktindex = parseInt(document.getElementById("index").value);
+
+        if (document.getElementById("Hidden").checked && aktindex == 0) {
+            firework.launch('The first pointer has no higher pointer to calculate from. Its digit is then taken from the previous value.', 'warning', 10000);
+        }
+        ROIInfo[aktindex]["Hidden"] = document.getElementById("Hidden").checked ? "true" : "false";
+
+        UpdateROIs();
+    }
+
     function ChangeSelection() {
         aktindex = parseInt(document.getElementById("index").value);
         // lockAspectRatio = true;
@@ -453,6 +472,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             document.getElementById("showall").disabled = true;    
             document.getElementById("lockAspectRatio").disabled = true;
             document.getElementById("CCW").disabled = true;
+            document.getElementById("Hidden").disabled = true;
             document.getElementById("moveNext").disabled = true;
             document.getElementById("movePrevious").disabled = true;
             document.getElementById("saveroi").disabled = false;
@@ -473,6 +493,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             document.getElementById("showall").disabled = false;    
             document.getElementById("lockAspectRatio").disabled = false;
             document.getElementById("CCW").disabled = false;
+            document.getElementById("Hidden").disabled = false;
             document.getElementById("saveroi").disabled = false;
         }
 
@@ -519,6 +540,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         document.getElementById("refdx").value = ROIInfo[aktindex]["dx"];  
         document.getElementById("refdy").value = ROIInfo[aktindex]["dy"];  
         document.getElementById("CCW").checked = ROIInfo[aktindex]["CCW"] == "true";
+        document.getElementById("Hidden").checked = ROIInfo[aktindex]["Hidden"] == "true";
 
         rect.startX = ROIInfo[aktindex]["x"];
         rect.startY = ROIInfo[aktindex]["y"];
@@ -752,12 +774,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
                         var dy = parseInt(ROIInfo[_nb].dy) + parseInt(lw);
                         context.strokeRect(x0, y0, dx, dy);
                     
-                        if (ROIInfo[_nb]["CCW"] != "true") {
-                           drawTextBG(context, ROIInfo[_nb]["name"], x0+dx/2-0.5, y0-13, 5);
-                        }
-                        else {
-                           drawTextBG(context, ROIInfo[_nb]["name"]+" (CCW)", x0+dx/2-0.5, y0-13, 5);
-                        }
+                        drawTextBG(context, ROIInfo[_nb]["name"] + (ROIInfo[_nb]["CCW"] == "true" ? " (CCW)" : "") + (ROIInfo[_nb]["Hidden"] == "true" ? " (covered)" : ""), x0+dx/2-0.5, y0-13, 5);
                     
                         lw = 1;
                         var x0 = parseInt(ROIInfo[_nb].x) - parseInt(lw/2);
@@ -787,12 +804,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             var dy = parseInt(rect.h) + parseInt(lw);
             context.strokeRect(x0, y0, dx, dy);
 
-            if (ROIInfo[aktindex]["CCW"] != "true") {
-                drawTextBG(context, ROIInfo[aktindex]["name"], x0+dx/2, y0-11, 5);
-            }
-            else {
-                drawTextBG(context, ROIInfo[aktindex]["name"] + " (CCW)", x0+dx/2, y0-11, 5);
-            }
+            drawTextBG(context, ROIInfo[aktindex]["name"] + (ROIInfo[aktindex]["CCW"] == "true" ? " (CCW)" : "") + (ROIInfo[aktindex]["Hidden"] == "true" ? " (covered)" : ""), x0+dx/2, y0-11, 5);
 
             context.lineWidth = 1;
             context.beginPath();

@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Analog ROIs: new option "Pointer covered / not readable" (7th value `true` in the ROI line). The covered pointer is calculated from the position of the next higher pointer and corrected by the next lower one; a covered first pointer becomes `N` and is calculated from the previous value
 - Setup wizard: no reboot hints after saving single steps (the wizard reboots once at the end), alignment page shows which marker is still missing, time zone as region dropdown on the configuration page (code is filled in, own codes still possible)
 - Setup wizard: new step 6 "MQTT / Home Assistant and current meter reading" (8 steps now), menu System -> "Restart Setup Wizard", "Complete Setup + Reboot" waits until config.ini is saved
 - Setup portal: visible list of WLANs in range with signal strength and lock, rescan button, "Show password" checkbox. Missing empty folders (firmware, img_tmp, log, demo) are created at boot

@@ -636,6 +636,9 @@ function WriteConfigININew() {
                         text = text + " " + NUMBERS[_roi]["analog"][_roiddet]["dx"];
                         text = text + " " + NUMBERS[_roi]["analog"][_roiddet]["dy"];
                         text = text + " " + NUMBERS[_roi]["analog"][_roiddet]["CCW"];
+                        if (NUMBERS[_roi]["analog"][_roiddet]["Hidden"] == "true") {
+                            text = text + " true";      // covered pointer, calculated from the next higher one
+                        }
                         config_split.push(text);
                     }
                 }
@@ -698,6 +701,11 @@ function ExtractROIs(_aktline, _type){
     if (linesplit.length >= 6) {
         abc["CCW"] = linesplit[5];
 	}
+
+    abc["Hidden"] = "false";
+    if (linesplit.length >= 7) {
+        abc["Hidden"] = (linesplit[6].toLowerCase() == "true") ? "true" : "false";
+    }
 }
 
 function getNUMBERS(_name, _type, _create = true) {
@@ -1020,6 +1028,7 @@ function CreateROI(_number, _type, _pos, _roinew, _x, _y, _dx, _dy, _CCW){
     _ret["dy"] = _dy;
     _ret["ar"] = _dx / _dy;
     _ret["CCW"] = _CCW;
+    _ret["Hidden"] = "false";
 
     NUMBERS[_indexnumber][_type].splice(_pos+1, 0, _ret);
 

@@ -66,19 +66,57 @@ string ClassFlowCNNGeneral::getReadout(int _analog = 0, bool _extendedResolution
     LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout _analog=" + std::to_string(_analog) + ", _extendedResolution=" + std::to_string(_extendedResolution) + ", prev=" + std::to_string(prev));
  
     if (CNNType == Analogue || CNNType == Analogue100) {
-        float number = GENERAL[_analog]->ROI[GENERAL[_analog]->ROI.size() - 1]->result_float;
-        int result_after_decimal_point = ((int) floor(number * 10) + 10) % 10;
-        
-        prev = PointerEvalAnalogNew(GENERAL[_analog]->ROI[GENERAL[_analog]->ROI.size() - 1]->result_float, prev);
-//        LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout(analog) number=" + std::to_string(number) + ", result_after_decimal_point=" + std::to_string(result_after_decimal_point) + ", prev=" + std::to_string(prev));
-        result = std::to_string(prev);
+        std::vector<roi*> &rois = GENERAL[_analog]->ROI;
+        int count = rois.size();
 
-        if (_extendedResolution) {
-            result = result + std::to_string(result_after_decimal_point);
+        // Covered pointers (ROI option "hidden"): the fractional part of the next higher pointer
+        // shows where the covered pointer stands (higher pointer at 3.7 -> covered pointer at 7.x).
+        // The next lower pointer then corrects it at the digit boundary like a readable pointer.
+        // Without a readable higher pointer the digit is unknown ('N'); post-processing then
+        // calculates it from the previous value.
+        for (int i = 0; i < count; ++i) {
+            if (!rois[i]->hidden) {
+                continue;
+            }
+            if (i > 0 && !rois[i - 1]->hidden && rois[i - 1]->result_float >= 0) {
+                float upper = rois[i - 1]->result_float;
+                // rounded to 1/100, otherwise float noise turns 2.1 -> 0.99999 into digit 0 instead of 1
+                rois[i]->result_float = roundf((upper - floor(upper)) * 1000) / 100;
+                LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout: " + GENERAL[_analog]->name + "." + rois[i]->name + " is covered, calculated from " +
+                                    rois[i - 1]->name + " (" + std::to_string(upper) + "): " + std::to_string(rois[i]->result_float));
+            }
+            else {
+                rois[i]->result_float = -1;
+                LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout: " + GENERAL[_analog]->name + "." + rois[i]->name + " is covered and has no readable higher pointer -> N");
+            }
         }
 
-        for (int i = GENERAL[_analog]->ROI.size() - 2; i >= 0; --i) {
-            prev = PointerEvalAnalogNew(GENERAL[_analog]->ROI[i]->result_float, prev);
+        float number = rois[count - 1]->result_float;
+
+        if (number < 0) {
+            prev = -1;
+            result = "N";
+            if (_extendedResolution) {
+                result = result + "N";
+            }
+        }
+        else {
+            int result_after_decimal_point = ((int) floor(number * 10) + 10) % 10;
+            prev = PointerEvalAnalogNew(number, prev);
+            result = std::to_string(prev);
+
+            if (_extendedResolution) {
+                result = result + std::to_string(result_after_decimal_point);
+            }
+        }
+
+        for (int i = count - 2; i >= 0; --i) {
+            if (rois[i]->result_float < 0) {
+                prev = -1;
+                result = "N" + result;
+                continue;
+            }
+            prev = PointerEvalAnalogNew(rois[i]->result_float, prev);
             result = std::to_string(prev) + result;
         }
         return result;
@@ -420,6 +458,11 @@ bool ClassFlowCNNGeneral::ReadParameter(FILE* pfile, string& aktparamgraph) {
             if (splitted.size() >= 6) {
                 neuroi->CCW = toUpper(splitted[5]) == "TRUE";
             }
+
+            neuroi->hidden = false;
+            if (splitted.size() >= 7) {
+                neuroi->hidden = toUpper(splitted[6]) == "TRUE";
+            }
             
             neuroi->result_float = -1;
             neuroi->image = NULL;
@@ -516,6 +559,7 @@ general* ClassFlowCNNGeneral::GetGENERAL(string _name, bool _create = true) {
     neuroi->result_klasse = -1;
     neuroi->isReject = true;
     neuroi->CCW = false;
+    neuroi->hidden = false;
     neuroi->name = _roi;
     _ret->ROI.push_back(neuroi);
 

@@ -14,6 +14,7 @@ struct roi {
     float result_float;
     int result_klasse;
     bool isReject, CCW;
+    bool hidden;    // analog pointer covered: position is calculated from the next higher pointer
     string name;
     CImageBasis *image, *image_org;
 };
