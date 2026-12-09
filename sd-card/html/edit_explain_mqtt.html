@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" xml:lang="en">
+<head>
+<title>AI on the edge</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+h2 {font-size: 1.5em; margin-block-start: 0.3em;}
+h3 {font-size: 1.2em; margin-block-end: 0.3em;}
+p {font-size: 1em;}
+table {border-collapse: collapse;}
+td {padding: 4px 8px 4px 0; vertical-align: middle;}
+input[type=text], input[type=password], input[type=number], select {
+    width: 320px; max-width: 100%; box-sizing: border-box; padding: 6px; font-size: 16px; border: 1px solid #ccc;
+}
+.button {padding: 5px 10px; width: 205px; font-size: 16px;}
+.hint {color: #666; font-size: 0.9em;}
+#mqttFields.off {opacity: 0.45; pointer-events: none;}
+@media (max-width: 600px) { td {display: block; padding: 2px 0;} tr {display: block; margin-bottom: 8px;} }
+</style>
+<link href="firework.css?v=$COMMIT_HASH" rel="stylesheet">
+<script type="text/javascript" src="jquery-3.6.0.min.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript" src="firework.js?v=$COMMIT_HASH"></script>
+</head>
+
+<body style="font-family: arial">
+    <h4>Step 6 / 8: MQTT / Home Assistant And Current Meter Reading</h4>
+    <p>Optional: connect the device to your MQTT broker. With <b>Home Assistant Discovery</b> the sensors (value, rate, error, ...) are created
+       automatically in Home Assistant. All settings can be changed later on the configuration page.</p>
+
+    <h3>MQTT</h3>
+    <p><label><input type="checkbox" id="mqttEnabled" onchange="mqttToggle()"> Use MQTT</label></p>
+    <div id="mqttFields" class="off">
+    <table>
+        <tr><td>Broker URI</td><td><input type="text" id="Uri" placeholder="mqtt://192.168.1.10:1883"><br><span class="hint">mqtt://host:1883 or mqtts://host:8883</span></td></tr>
+        <tr><td>Main topic</td><td><input type="text" id="MainTopic" placeholder="watermeter"></td></tr>
+        <tr><td>Client ID</td><td><input type="text" id="ClientID" placeholder="watermeter"></td></tr>
+        <tr><td>User</td><td><input type="text" id="user" autocomplete="off"></td></tr>
+        <tr><td>Password</td><td><input type="password" id="password" autocomplete="off">
+            <br><label class="hint"><input type="checkbox" onchange="document.getElementById('password').type = this.checked ? 'text' : 'password'"> Show password</label></td></tr>
+        <tr><td>Home Assistant</td><td><label><input type="checkbox" id="HomeassistantDiscovery" checked> Home Assistant Discovery (create sensors automatically)</label></td></tr>
+        <tr><td>Meter type</td><td><select id="MeterType">
+                    <option value="other" selected>Other (no Units)</option>
+                    <option value="water_m3">Watermeter (Value: m³, Rate: m³/h)</option>
+                    <option value="water_l">Watermeter (Value: l, Rate: l/h)    ⚠️ Not supported by Homeassistant 2025.7 and later! ⚠️</option>
+                    <option value="water_gal">Watermeter (Value: gal, Rate: gal/h)    ⚠️ Not supported by Homeassistant 2025.7 and later! ⚠️</option>
+                    <option value="water_gal_min">Watermeter (Value: gal, Rate: gal/min)</option>
+                    <option value="water_ft3">Watermeter (Value: ft³, Rate: ft³/min)</option>
+                    <option value="gas_m3">Gasmeter (Value: m³, Rate: m³/h)</option>
+                    <option value="gas_ft3">Gasmeter (Value: ft³, Rate: ft³/min)</option>
+                    <option value="energy_wh">Energymeter (Value: Wh, Rate: W)</option>
+                    <option value="energy_kwh">Energymeter (Value: kWh, Rate: kW)</option>
+                    <option value="energy_mwh">Energymeter (Value: MWh, Rate: MW)</option>
+                    <option value="energy_gj">Energymeter (Value: GJ, Rate: GJ/h)    ⚠️ Not supported by Homeassistant 2025.7 and later! ⚠️</option>
+                    <option value="temperature_c">Thermometer (Value: °C, Rate: °C/min)</option>
+        </select><br><span class="hint">Sets the units and device class of the sensors in Home Assistant</span></td></tr>
+        <tr><td>Retain messages</td><td><label><input type="checkbox" id="RetainMessages" checked> Broker keeps the last value (recommended for Home Assistant)</label></td></tr>
+    </table>
+    </div>
+    <p><button class="button" type="button" id="saveMqtt" onclick="saveMqtt()">Save MQTT settings</button> <span id="mqttResult"></span></p>
+
+    <h3>Current meter reading</h3>
+    <p>Enter the value the meter shows now. It is used as the "previous value" for the first readings, so plausibility checks
+       (negative rate, maximum rate) work from the start. The decimal separator is a point or a comma.</p>
+    <table id="prevalueTable"></table>
+    <p><button class="button" type="button" id="savePrevalue" onclick="savePrevalue()">Save meter reading</button> <span id="prevalueResult"></span></p>
+    <p class="hint">The value is valid for the start after the setup (within 30 minutes, see PreValueAgeStartup). It can also be set later via Settings &rarr; Set "Previous Value".</p>
+
+<script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript" src="readconfigparam.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript" src="readconfigcommon.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript">
+    var domainname = getDomainname();
+    var mqttParams = ["Uri", "MainTopic", "ClientID", "user", "password", "MeterType"];
+    var mqttBools = ["HomeassistantDiscovery", "RetainMessages"];
+
+    function mqttToggle() {
+        document.getElementById("mqttFields").className = document.getElementById("mqttEnabled").checked ? "" : "off";
+    }
+
+    function esc(text) {
+        return String(text).replace(/[&<>"']/g, function(c) {
+            return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c];
+        });
+    }
+
+    async function readConfig() {
+        if (!(await loadConfig(domainname))) {
+            firework.launch("Configuration could not be loaded!", "danger", 30000);
+            return false;
+        }
+        ParseConfig();
+        return true;
+    }
+
+    async function init() {
+        if (!(await readConfig())) {
+            return;
+        }
+        var mqtt = param["MQTT"];
+        document.getElementById("mqttEnabled").checked = category["MQTT"]["enabled"];
+        for (var name of mqttParams) {
+            if (mqtt[name] && mqtt[name]["found"] && mqtt[name]["enabled"] && mqtt[name]["value1"] !== undefined && mqtt[name]["value1"] !== "") {
+                document.getElementById(name).value = mqtt[name]["value1"].replace(/^"(.*)"$/, "$1");
+            }
+        }
+        for (var name of mqttBools) {
+            if (mqtt[name] && mqtt[name]["found"] && mqtt[name]["enabled"]) {
+                document.getElementById(name).checked = (String(mqtt[name]["value1"]).toLowerCase() == "true");
+            }
+        }
+        mqttToggle();
+
+        var rows = "";
+        for (var i = 0; i < NUMBERS.length; i++) {
+            rows += "<tr><td>" + esc(NUMBERS[i]["name"]) + "</td><td><input type=\"text\" inputmode=\"decimal\" id=\"prevalue" + i +
+                    "\" placeholder=\"e.g. 1234.567\"></td></tr>";
+        }
+        if (rows == "") {
+            rows = "<tr><td class=\"hint\">No numbers defined yet: set the digit ROIs in step 4 first.</td></tr>";
+            document.getElementById("savePrevalue").disabled = true;
+        }
+        document.getElementById("prevalueTable").innerHTML = rows;
+    }
+
+    async function saveMqtt() {
+        var enabled = document.getElementById("mqttEnabled").checked;
+        if (enabled && !/^mqtts?:\/\/[^\s\/]+/.test(document.getElementById("Uri").value.trim())) {
+            document.getElementById("mqttResult").innerHTML = "<span style=\"color: red\">Please enter a broker URI like mqtt://192.168.1.10:1883</span>";
+            return;
+        }
+        if (!(await readConfig())) {
+            return;
+        }
+        category["MQTT"]["enabled"] = enabled;
+        if (enabled) {
+            for (var name of mqttParams) {
+                var value = document.getElementById(name).value.trim();
+                param["MQTT"][name]["enabled"] = (value != "");
+                if (value != "") {
+                    param["MQTT"][name]["value1"] = value;
+                }
+            }
+            for (var name of mqttBools) {
+                param["MQTT"][name]["enabled"] = true;
+                param["MQTT"][name]["value1"] = document.getElementById(name).checked ? "true" : "false";
+            }
+        }
+        WriteConfigININew();
+        if (await SaveConfigToServer(domainname)) {
+            document.getElementById("mqttResult").innerHTML = "<span style=\"color: green\">Saved</span>";
+            firework.launch("MQTT settings saved", "success", 5000);
+        }
+        else {
+            document.getElementById("mqttResult").innerHTML = "<span style=\"color: red\">Saving failed</span>";
+        }
+    }
+
+    function pad(n) {
+        return (n < 10 ? "0" : "") + n;
+    }
+
+    async function savePrevalue() {
+        // Same format as the firmware writes it (SavePreValue): name <TAB> timestamp <TAB> value
+        var now = new Date();
+        var offset = -now.getTimezoneOffset();
+        var stamp = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "T" +
+                    pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds()) +
+                    (offset >= 0 ? "+" : "-") + pad(Math.floor(Math.abs(offset) / 60)) + pad(Math.abs(offset) % 60);
+        var content = "";
+        for (var i = 0; i < NUMBERS.length; i++) {
+            var value = document.getElementById("prevalue" + i).value.trim().replace(",", ".");
+            if (value == "") {
+                continue;
+            }
+            if (!/^\d+(\.\d+)?$/.test(value)) {
+                document.getElementById("prevalueResult").innerHTML = "<span style=\"color: red\">Invalid value for " + esc(NUMBERS[i]["name"]) + "</span>";
+                return;
+            }
+            content += NUMBERS[i]["name"] + "\t" + stamp + "\t" + value + "\n";
+        }
+        if (content == "") {
+            document.getElementById("prevalueResult").innerHTML = "<span style=\"color: red\">Please enter a value</span>";
+            return;
+        }
+        await FileDeleteOnServer("/config/prevalue.ini", domainname);
+        if (await FileSendContent(content, "/config/prevalue.ini", domainname)) {
+            document.getElementById("prevalueResult").innerHTML = "<span style=\"color: green\">Saved</span>";
+            firework.launch("Meter reading saved", "success", 5000);
+        }
+        else {
+            document.getElementById("prevalueResult").innerHTML = "<span style=\"color: red\">Saving failed</span>";
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>

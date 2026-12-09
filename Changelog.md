@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Setup wizard: new step 6 "MQTT / Home Assistant and current meter reading" (8 steps now), menu System -> "Restart Setup Wizard", "Complete Setup + Reboot" waits until config.ini is saved
 - Setup portal: visible list of WLANs in range with signal strength and lock, rescan button, "Show password" checkbox. Missing empty folders (firmware, img_tmp, log, demo) are created at boot
 - Backup page: restore a backup zip with a selection of the files (config.ini last, prevalue.ini off by default, models only if missing, wlan.ini never)
 - Faster defaults: `CPUFrequency` 240, `WaitBeforeTakingPicture` 1 s, `AlignmentAlgo` fast, `SearchFieldX/Y` 15, `Interval` 0.5 min (decimal values allowed in the web UI, minimum 0.1). Existing config.ini values are not changed

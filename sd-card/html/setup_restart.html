@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xml:lang="en">
+<head>
+<title>Restart setup wizard</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+h3 {font-size: 1.2em;}
+p {font-size: 1em; max-width: 900px;}
+.button {padding: 5px 10px; width: 205px; font-size: 16px;}
+</style>
+<link href="firework.css?v=$COMMIT_HASH" rel="stylesheet">
+<script type="text/javascript" src="jquery-3.6.0.min.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript" src="firework.js?v=$COMMIT_HASH"></script>
+</head>
+
+<body style="font-family: arial; padding: 0px 10px;">
+
+<h3>Restart the setup wizard</h3>
+<p>The device restarts and opens the guided setup again: focus and flashlight, reference image,
+alignment marker, digit and analog ROIs, MQTT / Home Assistant and current meter reading.</p>
+<p>Your current configuration is kept. Every step shows the existing settings and you only change what you need.
+The automatic reading is paused while the setup is active and starts again after "Complete Setup + Reboot".</p>
+
+<button class="button" id="restartsetup" type="button" onclick="restartSetup()">Restart setup wizard</button>
+
+<script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript" src="readconfigparam.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript" src="readconfigcommon.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript">
+async function restartSetup() {
+    if (!confirm("Start the setup wizard now? The device will reboot.")) {
+        return;
+    }
+    var domainname = getDomainname();
+    if (!(await loadConfig(domainname))) {
+        firework.launch('Configuration could not be loaded. Please try again!', 'danger', 30000);
+        return;
+    }
+    ParseConfig();
+    param = getConfigParameters();
+
+    param["System"]["SetupMode"]["enabled"] = true;
+    param["System"]["SetupMode"]["value1"] = "true";
+
+    WriteConfigININew();
+    if (!(await SaveConfigToServer(domainname))) {
+        firework.launch('Configuration could not be saved. Please try again!', 'danger', 30000);
+        return;
+    }
+
+    var target = window.top ? window.top : window;
+    target.location.replace(domainname + "/reboot");
+}
+</script>
+
+</body>
+</html>

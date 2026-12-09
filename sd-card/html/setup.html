@@ -89,7 +89,7 @@ body, html {
                 <button class="button" id="next" name="next" onclick="clickNext()">Next Step</button>
                 <button class="button" id="skip" name="skip" onclick="clickAbort()">Abort Setup</button>
             </td>
-            <td style="padding-left:10px;">Setup Progress:<br><progress id="progressBar" value="0" max="7" style="width:120px;"></progress></td>
+            <td style="padding-left:10px;">Setup Progress:<br><progress id="progressBar" value="0" max="8" style="width:120px;"></progress></td>
             <td style="padding-left:10px; padding-top: 10px; padding-right: 5px; float:right;">
                 <output id="rssi" name="rssi"></output>
             </td>
@@ -124,7 +124,7 @@ body, html {
 
     function clickAbort() {
         setupCompleted = false;
-        aktstep = 7;
+        aktstep = 8;
         document.getElementById('stream').src = "";     
         document.getElementById('stream').style.display = "none";   // Make sure that stream iframe is always hidden
         LoadStep();
@@ -132,8 +132,8 @@ body, html {
 
    function clickNext() {
         aktstep++;
-        if (aktstep > 7) {
-            aktstep = 7;
+        if (aktstep > 8) {
+            aktstep = 8;
         }
         document.getElementById('stream').src = "";     
         document.getElementById('stream').style.display = "none";   // Make sure that stream iframe is always hidden
@@ -267,7 +267,22 @@ body, html {
             setupCompleted = false;
             break;
 
-        case 6: // Config page
+        case 6: // MQTT / Home Assistant and current meter reading
+            document.getElementById('maincontent').src = 'edit_explain_mqtt.html?v=$COMMIT_HASH';
+            document.getElementById('maincontent').style.display = "";
+
+            document.getElementById('h_iframe_explain').style.display = "none";
+
+            document.getElementById("restart").disabled = false;
+            document.getElementById("previous").disabled = false;
+            document.getElementById("next").disabled = false;
+            document.getElementById("skip").disabled = false;
+
+            document.getElementById("progressBar").value = 6;
+            setupCompleted = false;
+            break;
+
+        case 7: // Config page
             document.getElementById('maincontent').src = 'edit_config.html?v=$COMMIT_HASH#description';
 
             document.getElementById('h_iframe_explain').style.display = "";
@@ -281,11 +296,11 @@ body, html {
             document.getElementById("next").disabled = false;
             document.getElementById("skip").disabled = false;
 
-            document.getElementById("progressBar").value = 6;
+            document.getElementById("progressBar").value = 7;
             setupCompleted = true;
             break; 
 
-        case 7: // Setup completed / aborted
+        case 8: // Setup completed / aborted
             document.getElementById('h_iframe').style="height:660px;"
             document.getElementById('maincontent').style="height:660px;"
             if (setupCompleted) {
@@ -302,7 +317,7 @@ body, html {
             document.getElementById("restart").disabled = false;
             document.getElementById("next").disabled = true;
 
-            document.getElementById("progressBar").value = 7;
+            document.getElementById("progressBar").value = 8;
             break;
         }
    }

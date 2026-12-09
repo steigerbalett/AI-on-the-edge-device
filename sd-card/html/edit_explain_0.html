@@ -26,7 +26,7 @@ p {font-size: 1em;}
 
     <p>
         This is the first time you started the device after the initial installation. You have been automatically routed to the <b>initial setup procedure</b>. 
-        With the prodecure the basic setup of your device within seven steps will be performed. After completion of all steps the setup mode will be completed
+        With the prodecure the basic setup of your device within eight steps will be performed. After completion of all steps the setup mode will be completed
         and the device restarts automatically to the regular web interface.<br>
         Note: All settings of the initial setup will be also accessible using regular web interface.
         See documentation: <a href=https://jomjol.github.io/AI-on-the-edge-device-docs/initial-setup target=_blank>Initial setup procedure</a> for additional explanations.</p>
@@ -36,7 +36,7 @@ p {font-size: 1em;}
         To restart the setup process, push the button "Restart Setup".
     </p>
     <p>
-        This is an overview over the seven steps:
+        This is an overview over the eight steps:
     </p>    
     <p>
     <ol>
@@ -52,6 +52,9 @@ p {font-size: 1em;}
     <li>Define <b>ROI's</b> for the <b>analog counters</b>.<br>
         They will be used to digitize the analog part of your meter.<br>
         NOTE: If your meter has no analog counters, this step can be skipped.</p></li>
+    <li><p><b>MQTT / Home Assistant</b> and <b>current meter reading</b><br>
+        Enter the connection to your MQTT broker (Home Assistant discovery included) and the value the meter shows right now.<br>
+        NOTE: Both are optional and can be skipped.</p></li>
     <li><p><b>Additional configuration:</b> List of all parameters<br>
         Further configuration of your device can be done here.<br>
         NOTE: This can also be performed later with regular web interface, e.g. to setup any publishing service like MQTT</p>
