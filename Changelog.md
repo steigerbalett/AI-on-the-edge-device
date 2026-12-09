@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Setup portal: visible list of WLANs in range with signal strength and lock, rescan button, "Show password" checkbox. Missing empty folders (firmware, img_tmp, log, demo) are created at boot
 - Backup page: restore a backup zip with a selection of the files (config.ini last, prevalue.ini off by default, models only if missing, wlan.ini never)
 - Faster defaults: `CPUFrequency` 240, `WaitBeforeTakingPicture` 1 s, `AlignmentAlgo` fast, `SearchFieldX/Y` 15, `Interval` 0.5 min (decimal values allowed in the web UI, minimum 0.1). Existing config.ini values are not changed
 - From the pwsh fork: `Round timing` log line with the time of every flow step (INFO); OTA keeps the old web UI if the new one cannot be moved into place (rename result was ignored, a firmware-only zip deleted the web UI); wlan.ini is rewritten atomically and restored after an interrupted rewrite, an empty SSID starts the setup portal; a failed MQTT round no longer reports success (discovery is sent again); captive DNS backs off on socket errors

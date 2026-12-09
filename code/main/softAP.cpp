@@ -127,15 +127,25 @@ static const char PORTAL_PAGE[] =
     "body{font-family:sans-serif;max-width:420px;margin:20px auto;padding:0 12px}"
     "input,button{width:100%;box-sizing:border-box;padding:10px;margin:6px 0 14px;font-size:16px}"
     "button{background:#1e6fd9;color:#fff;border:0;border-radius:4px}small{color:#666}"
-    "</style></head><body><h2>AI-on-the-Edge</h2><p>WLAN setup. <small>wlan.ini is missing on the SD card.</small></p>"
+    "#nets button{background:#f2f2f2;color:#000;text-align:left;margin:0 0 4px;display:flex;justify-content:space-between}"
+    "#rescan{background:#fff;color:#1e6fd9;border:1px solid #1e6fd9;margin-top:4px}"
+    ".show{display:flex;align-items:center;gap:8px;margin:-8px 0 14px}.show input{width:auto;margin:0}"
+    "</style></head><body><h2>AI-on-the-Edge</h2><p>WLAN setup. <small>No usable wlan.ini on the SD card.</small></p>"
+    "<label>WLANs in range <small>(tap to select)</small></label><div id='nets'><small>Scanning...</small></div>"
+    "<button type='button' id='rescan' onclick='scan()'>Scan again</button>"
     "<form method='POST' action='/save'>"
-    "<label>WLAN (SSID)</label><input name='ssid' list='nets' required maxlength='32' autocomplete='off'>"
-    "<datalist id='nets'></datalist>"
-    "<label>Password</label><input name='pwd' type='password' maxlength='64'>"
+    "<label>WLAN (SSID)</label><input name='ssid' id='ssid' required maxlength='32' autocomplete='off'>"
+    "<label>Password</label><input name='pwd' id='pwd' type='password' maxlength='64' autocomplete='off' autocapitalize='off' spellcheck='false'>"
+    "<label class='show'><input type='checkbox' onchange=\"document.getElementById('pwd').type=this.checked?'text':'password'\">Show password</label>"
     "<label>Hostname <small>(optional, default watermeter)</small></label><input name='hn' maxlength='32' pattern='[A-Za-z0-9-]*'>"
     "<button type='submit'>Save and restart</button></form>"
-    "<script>fetch('/scan').then(r=>r.json()).then(l=>{var d=document.getElementById('nets');"
-    "l.forEach(s=>{var o=document.createElement('option');o.value=s;d.appendChild(o);});}).catch(()=>{});</script>"
+    "<script>function bars(r){return r>-55?'▂▄▆█':r>-67?'▂▄▆':r>-78?'▂▄':'▂';}"
+    "function scan(){var d=document.getElementById('nets');d.innerHTML='<small>Scanning...</small>';"
+    "fetch('/scan').then(r=>r.json()).then(l=>{d.innerHTML='';if(!l.length){d.innerHTML='<small>No WLAN found, enter the name below.</small>';}"
+    "l.forEach(n=>{var b=document.createElement('button');b.type='button';var t=document.createElement('span');t.textContent=n.s;"
+    "var q=document.createElement('span');q.textContent=bars(n.r)+(n.o?'':' 🔒');b.appendChild(t);b.appendChild(q);"
+    "b.onclick=function(){document.getElementById('ssid').value=n.s;document.getElementById('pwd').focus();};d.appendChild(b);});})"
+    ".catch(()=>{d.innerHTML='<small>Scan failed, enter the name below.</small>';});}scan();</script>"
     "</body></html>";
 
 static esp_err_t portal_page_handler(httpd_req_t *req)
@@ -174,9 +184,10 @@ static esp_err_t portal_scan_handler(httpd_req_t *req)
                     if ((unsigned char)*c >= 0x20)
                         escaped += *c;
                 }
-                if (escaped.empty() || json.find("\"" + escaped + "\"") != std::string::npos)
-                    continue;
-                json += (json.length() > 1 ? ",\"" : "\"") + escaped + "\"";
+                if (escaped.empty() || json.find("\"s\":\"" + escaped + "\"") != std::string::npos)
+                    continue; // same SSID from several access points: the first one has the best signal
+                json += std::string(json.length() > 1 ? "," : "") + "{\"s\":\"" + escaped + "\",\"r\":" + std::to_string(records[i].rssi) +
+                        ",\"o\":" + (records[i].authmode == WIFI_AUTH_OPEN ? "1" : "0") + "}";
             }
         }
     }

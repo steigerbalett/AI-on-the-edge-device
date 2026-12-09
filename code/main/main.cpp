@@ -1,3 +1,4 @@
+#include <sys/stat.h>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -366,6 +367,20 @@ extern "C" void app_main(void)
 #ifdef ENABLE_SOFTAP
     CheckStartAPMode();
 #endif
+
+    // SD card: create empty working folders that are missing (e.g. only the update zip was copied to a new card)
+    // ********************************************
+    for (const char *folder : {"/sdcard/firmware", "/sdcard/img_tmp", "/sdcard/log", "/sdcard/demo"})
+    {
+        struct stat folderStat;
+        if (stat(folder, &folderStat) != 0)
+        {
+            if (mkdir(folder, 0775) == 0)
+                LogFile.WriteToFile(ESP_LOG_WARN, TAG, std::string("Missing folder created: ") + folder);
+            else
+                LogFile.WriteToFile(ESP_LOG_ERROR, TAG, std::string("Unable to create missing folder: ") + folder);
+        }
+    }
 
     // SD card: Check presence of some mandatory folders / files
     // ********************************************
