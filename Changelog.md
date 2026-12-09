@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Backup page: restore a backup zip with a selection of the files (config.ini last, prevalue.ini off by default, models only if missing, wlan.ini never)
 - Faster defaults: `CPUFrequency` 240, `WaitBeforeTakingPicture` 1 s, `AlignmentAlgo` fast, `SearchFieldX/Y` 15, `Interval` 0.5 min (decimal values allowed in the web UI, minimum 0.1). Existing config.ini values are not changed
 - From the pwsh fork: `Round timing` log line with the time of every flow step (INFO); OTA keeps the old web UI if the new one cannot be moved into place (rename result was ignored, a firmware-only zip deleted the web UI); wlan.ini is rewritten atomically and restored after an interrupted rewrite, an empty SSID starts the setup portal; a failed MQTT round no longer reports success (discovery is sent again); captive DNS backs off on socket errors
 - Unreadable digits (`N`) are calculated from the previous value and the readable digits, including a carry into the hidden digit (previous `123.4598`, read `12N.0012` → `124.0012`; before: `123.0012` and a negative rate error). Integer math instead of float (wrong digits for large values)

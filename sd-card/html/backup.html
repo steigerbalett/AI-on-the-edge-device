@@ -35,7 +35,23 @@
     <p id=progress></p>
     <hr>
     <h2>Restore Configuration</h2>
-    <p>Use the <a href="/fileserver/config/" target="_self">File Server</a> to upload individual files.</p>
+    <p>Select a backup zip file (created above). Its files are listed below: choose which ones to restore, then press <b>Restore selected files</b>.
+       The selected files replace the files in the <a href="/fileserver/config/" target="_self">config</a> folder. <code>wlan.ini</code> is never part of a backup and is not changed.</p>
+    <input type="file" id="restoreFile" accept=".zip,application/zip" onchange="restoreLoadZip()">
+    <div id="restoreSelection" style="display:none; margin-top:10px;">
+        <table id="restoreTable" style="border-collapse:collapse; max-width:100%;">
+            <thead><tr>
+                <th style="text-align:left; padding:3px 8px;"><input type="checkbox" id="restoreAll" onclick="restoreToggleAll(this.checked)" title="Select all"></th>
+                <th style="text-align:left; padding:3px 8px;">File</th>
+                <th style="text-align:right; padding:3px 8px;">Size</th>
+                <th style="text-align:left; padding:3px 8px;">Note</th>
+            </tr></thead>
+            <tbody id="restoreList"></tbody>
+        </table>
+        <p><button class="button" id="restoreStart" type="button" onclick="restoreStart()">Restore selected files</button>
+           <button class="button" id="restoreReboot" type="button" style="display:none" onclick="restoreReboot()">Reboot now</button></p>
+    </div>
+    <p id="restoreProgress"></p>
 
 
     <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
@@ -216,6 +232,190 @@
         return filename = url.substring(url.lastIndexOf('/')+1);
     }
     
+
+    /* ---------- Restore: read a backup zip in the browser, select files, upload them to /config ---------- */
+    var restoreZip = null;
+    var restoreEntries = [];
+
+    function restoreStatus(text) {
+        document.getElementById("restoreProgress").innerHTML += text + "<br>\n";
+    }
+
+    function restoreEscape(text) {
+        return String(text).replace(/[&<>"']/g, function(c) {
+            return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c];
+        });
+    }
+
+    async function restoreDeviceFiles() {
+        // Names of the files that are already in /config on the device
+        var names = [];
+        try {
+            const response = await fetch(getDomainname() + "/fileserver/config/");
+            const content = new DOMParser().parseFromString(await response.text(), "text/html");
+            for (const a of content.querySelectorAll("a")) {
+                var href = a.getAttribute("href") || "";
+                if (href.indexOf("/fileserver/config/") == 0 && href.length > "/fileserver/config/".length) {
+                    names.push(decodeURIComponent(getFilenameFromUrl(href)).toLowerCase());
+                }
+            }
+        }
+        catch (err) {
+            console.log("Unable to read the file list of the device: " + err);
+        }
+        return names;
+    }
+
+    async function restoreLoadZip() {
+        var input = document.getElementById("restoreFile");
+        document.getElementById("restoreProgress").innerHTML = "";
+        document.getElementById("restoreSelection").style.display = "none";
+        document.getElementById("restoreReboot").style.display = "none";
+        restoreEntries = [];
+        if (!input.files || input.files.length == 0) {
+            return;
+        }
+
+        try {
+            restoreZip = await JSZip.loadAsync(input.files[0]);
+        }
+        catch (err) {
+            restoreStatus("<span style=\"color: red\">This is not a valid zip file: " + restoreEscape(err.message) + "</span>");
+            return;
+        }
+
+        var deviceFiles = await restoreDeviceFiles();
+        var rows = "";
+
+        restoreZip.forEach(function(path, entry) {
+            if (entry.dir) {
+                return;
+            }
+            var name = path.substring(path.lastIndexOf("/") + 1);
+            var lower = name.toLowerCase();
+            var size = entry._data && entry._data.uncompressedSize !== undefined ? entry._data.uncompressedSize : -1;
+            var checked = true;
+            var allowed = true;
+            var note = "";
+
+            if (name == "" || name[0] == ".") {
+                return;
+            }
+            if (!/^[A-Za-z0-9._-]+$/.test(name)) {
+                allowed = false;
+                note = "Unsupported file name (only letters, digits, . _ -)";
+            }
+            else if (lower == "wlan.ini") {
+                allowed = false;
+                note = "WLAN settings are not restored";
+            }
+            else if (size > 8000 * 1024) {
+                allowed = false;
+                note = "Too large (max. 8 MB)";
+            }
+            else if (lower == "config.ini") {
+                note = "Configuration (settings, ROIs)";
+            }
+            else if (lower == "prevalue.ini") {
+                checked = false;
+                note = "<b>Previous value (meter reading) of the backup.</b> Only restore it if the backup is recent, otherwise the next reading may be rejected. You can also set the value via Settings &rarr; Set \"Previous Value\".";
+            }
+            else if (lower.endsWith(".tfl") || lower.endsWith(".tflite")) {
+                checked = (deviceFiles.indexOf(lower) < 0);
+                note = checked ? "Model, missing on the device" : "Model, already on the device";
+            }
+            else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+                note = "Reference / alignment image";
+            }
+
+            var id = restoreEntries.length;
+            restoreEntries.push({path: path, name: name, allowed: allowed});
+            rows += "<tr>" +
+                "<td style=\"padding:3px 8px;\"><input type=\"checkbox\" class=\"restoreItem\" id=\"restoreItem" + id + "\"" +
+                    (allowed && checked ? " checked" : "") + (allowed ? "" : " disabled") + "></td>" +
+                "<td style=\"padding:3px 8px;\"><label for=\"restoreItem" + id + "\">" + restoreEscape(name) + "</label>" +
+                    (deviceFiles.indexOf(lower) >= 0 ? "" : " <span style=\"color: gray\">(new)</span>") + "</td>" +
+                "<td style=\"padding:3px 8px; text-align:right; white-space:nowrap;\">" + (size >= 0 ? Math.ceil(size / 1024) + " KB" : "") + "</td>" +
+                "<td style=\"padding:3px 8px;\">" + note + "</td></tr>\n";
+        });
+
+        if (restoreEntries.length == 0) {
+            restoreStatus("<span style=\"color: red\">The zip file contains no files.</span>");
+            return;
+        }
+
+        document.getElementById("restoreList").innerHTML = rows;
+        document.getElementById("restoreAll").checked = false;
+        document.getElementById("restoreStart").disabled = false;
+        document.getElementById("restoreSelection").style.display = "";
+    }
+
+    function restoreToggleAll(state) {
+        for (var i = 0; i < restoreEntries.length; i++) {
+            var box = document.getElementById("restoreItem" + i);
+            if (!box.disabled) {
+                box.checked = state;
+            }
+        }
+    }
+
+    async function restoreStart() {
+        var selected = [];
+        for (var i = 0; i < restoreEntries.length; i++) {
+            if (restoreEntries[i].allowed && document.getElementById("restoreItem" + i).checked) {
+                selected.push(restoreEntries[i]);
+            }
+        }
+        if (selected.length == 0) {
+            restoreStatus("<span style=\"color: red\">No file selected.</span>");
+            return;
+        }
+        if (!confirm("Replace " + selected.length + " file(s) in the config folder of the device?")) {
+            return;
+        }
+
+        // config.ini last: if something fails before, the device keeps its current configuration
+        selected.sort(function(a, b) {
+            return (a.name.toLowerCase() == "config.ini") - (b.name.toLowerCase() == "config.ini");
+        });
+
+        document.getElementById("restoreStart").disabled = true;
+        document.getElementById("restoreProgress").innerHTML = "";
+        var failed = 0;
+
+        for (var i = 0; i < selected.length; i++) {
+            var file = selected[i];
+            var target = "/config/" + file.name;
+            restoreStatus("&nbsp;- " + restoreEscape(file.name) + " (" + (i + 1) + "/" + selected.length + ")...");
+            try {
+                var content = await restoreZip.file(file.path).async("blob");
+                // the upload handler does not overwrite: delete first (a missing file is fine)
+                await fetch(getDomainname() + "/delete" + target, {method: "POST"});
+                var response = await fetch(getDomainname() + "/upload" + target, {method: "POST", body: content});
+                if (!response.ok) {
+                    throw new Error(response.status + " " + response.statusText);
+                }
+            }
+            catch (err) {
+                failed++;
+                restoreStatus("<span style=\"color: red\">&nbsp;&nbsp;&nbsp;Failed: " + restoreEscape(err.message) + "</span>");
+            }
+        }
+
+        if (failed == 0) {
+            restoreStatus("<span style=\"color: green\">Restore completed. Reboot the device to use the restored configuration.</span>");
+        }
+        else {
+            restoreStatus("<span style=\"color: red\">" + failed + " file(s) could not be restored. Please try again or upload them via the File Server.</span>");
+        }
+        document.getElementById("restoreStart").disabled = false;
+        document.getElementById("restoreReboot").style.display = "";
+    }
+
+    function restoreReboot() {
+        window.location.href = "reboot_page.html?v=$COMMIT_HASH";
+    }
+
     </script>
 </body>
 </html>
