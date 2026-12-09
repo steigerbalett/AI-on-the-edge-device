@@ -123,8 +123,8 @@
         </p>
         <p>
             After definition of both alignment marker is completed don't forget to save with the <b>"Save New Marker"</b> button!<br>
-            <b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
-            (reference image, alignment, ROI configuration) are completed to activate new configuration.
+            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
+            (reference image, alignment, ROI configuration) are completed to activate new configuration.</span>
         </p>
     </details>
     <hr />
@@ -142,6 +142,7 @@
                     <option value="0" selected>Marker 1</option>
                     <option value="1" >Marker 2</option>
                 </select>
+                <div id="markerhint" style="margin-top: 4px; font-size: 0.9em; color: grey;"></div>
             </td>
             <td colspan="2" style="padding-left: 22px; color: grey;">Filename: <output type="text" name="name" id="name" onchange="namechanged()"></td>
         </tr>
@@ -207,8 +208,37 @@
             window.location.replace(stringota);
         }
     
+        function UpdateMarkerHint() {
+            var hint = document.getElementById("markerhint");
+            var sel = document.getElementById("index");
+            var done1 = (neueref1 == 1), done2 = (neueref2 == 1);
+            sel.style.backgroundColor = "";
+            sel.style.outline = "";
+            hint.style.color = "grey";
+            hint.style.fontWeight = "normal";
+
+            if (done1 && done2) {
+                hint.style.color = "green";
+                hint.innerHTML = "Marker 1 and Marker 2 updated. Save with \"Save New Marker\".";
+                return;
+            }
+            if (!done1 && !done2) {
+                hint.innerHTML = "Two markers are needed: set Marker 1, then select Marker 2 here and set it too.";
+                return;
+            }
+            var missing = done1 ? 2 : 1;
+            hint.style.color = "#b35900";
+            hint.style.fontWeight = "bold";
+            hint.innerHTML = "Marker " + (done1 ? 1 : 2) + " updated. Next: select Marker " + missing + " here and set it.";
+            if (aktindex != missing - 1) {
+                sel.style.backgroundColor = "#fff3cd";
+                sel.style.outline = "2px solid #b35900";
+            }
+        }
+
         function ChangeSelection(){
             aktindex = parseInt(document.getElementById("index").value);
+            UpdateMarkerHint();
 	
             if (aktindex == 0 && neueref1 == 1) {
                 UpdateReference();
@@ -259,7 +289,12 @@
                     EnDisableItem(false, "enhancecontrast", true);
 
                     document.getElementById("overlay").style.display = "none";
-                    firework.launch('Alignment marker saved. They will get applied after the next reboot!<br><br>\n<a id="reboot_button" onclick="doReboot()">reboot now</a>', 'success', 5000);
+                    if (window.location.hash == '#description') {   // inside the setup wizard: it reboots at the end anyway
+                        firework.launch('Alignment marker saved.', 'success', 2000);
+                    }
+                    else {
+                        firework.launch('Alignment marker saved. They will get applied after the next reboot!<br><br>\n<a id="reboot_button" onclick="doReboot()">reboot now</a>', 'success', 5000);
+                    }
                     return;
                 }
             }
@@ -306,7 +341,8 @@
                         }
                         else if (aktindex == 1) {
                             neueref2 = 1;
-                        }				
+                        }
+                        UpdateMarkerHint();
                         return;
                     }
                     else {
@@ -450,6 +486,7 @@
             LoadReference();
             drawImage();
             draw();
+            UpdateMarkerHint();
         }
 
         function drawImage(){
@@ -505,7 +542,12 @@
                         }
                         else if (aktindex == 1) {
                             neueref2 = 1;
-                        }					
+                        }
+                        if (neueref1 != 1 || neueref2 != 1) {
+                            var other = (aktindex == 0) ? 2 : 1;
+                            firework.launch('Marker ' + (aktindex + 1) + ' updated. Now set the second marker: select "Marker ' + other + '" above the image.', 'warning', 8000);
+                        }
+                        UpdateMarkerHint();
                         return;
                     }
                     else {
@@ -661,5 +703,11 @@
     
         init();
     </script>
+<script type="text/javascript">
+    // Inside the setup wizard the device reboots once at the end, no reboot hints needed
+    if (window.location.hash == '#description') {
+        document.querySelectorAll('.rebootnote').forEach(function(e) { e.style.display = 'none'; });
+    }
+</script>
 </body>
 </html>

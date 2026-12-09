@@ -58,8 +58,8 @@
         </p>
         <p>
             After definition of digit ROIs is completed don't forget to save with the <b>"Save Config"</b> button!<br>
-            <b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
-            (reference image, alignment, ROI configuration) are completed to activate new configuration.
+            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
+            (reference image, alignment, ROI configuration) are completed to activate new configuration.</span>
         </p>
     </details>
     <hr />
@@ -380,7 +380,12 @@
         UpdateROIs();
         document.getElementById("saveroi").disabled = true;
 
-        firework.launch('Configuration saved. It will get applied after the next reboot!<br><br>\n<a id="reboot_button" onclick="doReboot()">reboot now</a>', 'success', 5000);
+        if (window.location.hash == '#description') {   // inside the setup wizard: it reboots at the end anyway
+            firework.launch('Configuration saved.', 'success', 2000);
+        }
+        else {
+            firework.launch('Configuration saved. It will get applied after the next reboot!<br><br>\n<a id="reboot_button" onclick="doReboot()">reboot now</a>', 'success', 5000);
+        }
     }
 
     function ShowMultiplier() {
@@ -1008,6 +1013,12 @@
 
     init();
 
+</script>
+<script type="text/javascript">
+    // Inside the setup wizard the device reboots once at the end, no reboot hints needed
+    if (window.location.hash == '#description') {
+        document.querySelectorAll('.rebootnote').forEach(function(e) { e.style.display = 'none'; });
+    }
 </script>
 </body>
 </html>

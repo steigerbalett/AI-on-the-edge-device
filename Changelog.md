@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Setup wizard: no reboot hints after saving single steps (the wizard reboots once at the end), alignment page shows which marker is still missing, time zone as region dropdown on the configuration page (code is filled in, own codes still possible)
 - Setup wizard: new step 6 "MQTT / Home Assistant and current meter reading" (8 steps now), menu System -> "Restart Setup Wizard", "Complete Setup + Reboot" waits until config.ini is saved
 - Setup portal: visible list of WLANs in range with signal strength and lock, rescan button, "Show password" checkbox. Missing empty folders (firmware, img_tmp, log, demo) are created at boot
 - Backup page: restore a backup zip with a selection of the files (config.ini last, prevalue.ini off by default, models only if missing, wlan.ini never)

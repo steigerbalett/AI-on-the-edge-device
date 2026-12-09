@@ -145,8 +145,8 @@
         </p>
         <p>
             After setting up your reference image don't forget to save with the <b>"Save new Reference Image and Camera Settings"</b> button!<br><br>
-            <b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
-            (reference image, alignment, ROI configuration) are completed to activate new configuration.
+            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
+            (reference image, alignment, ROI configuration) are completed to activate new configuration.</span>
         </p>
     </details>
     <hr>
@@ -1420,5 +1420,11 @@
         init();
 
     </script>
+<script type="text/javascript">
+    // Inside the setup wizard the device reboots once at the end, no reboot hints needed
+    if (window.location.hash == '#description') {
+        document.querySelectorAll('.rebootnote').forEach(function(e) { e.style.display = 'none'; });
+    }
+</script>
 </body>
 </html>

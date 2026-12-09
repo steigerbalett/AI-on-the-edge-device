@@ -1633,13 +1633,16 @@
 
         <tr>
             <td class="indent1">
-                <input type="checkbox" id="System_TimeZone_enabled" value="1"  onclick = 'InvertEnableItem("System", "TimeZone")' unchecked >
+                <input type="checkbox" id="System_TimeZone_enabled" value="1"  onclick = 'InvertEnableItem("System", "TimeZone"); tzSync()' unchecked >
                 <label for=System_TimeZone_enabled><class id="System_TimeZone_text" style="color:black;">Time Zone</class></label>
                 <p></p><p></p>
             </td>
             <td>
-                <input type="text" id="System_TimeZone_value1">
-                <p>Use <a href="timezones.html" target="_blank">timezones</a> to find your settings</p>
+                <select id="System_TimeZone_region" onchange="tzSelect()" style="max-width: 100%;">
+                    <option value="">Loading time zones...</option>
+                </select>
+                <input type="text" id="System_TimeZone_value1" oninput="tzSync()" title="POSIX time zone code, filled in by the selection above">
+                <p>Select your region, the code is filled in automatically</p>
             </td>
             <td>$TOOLTIP_System_TimeZone</td>
         </tr>
@@ -1761,6 +1764,7 @@ async function LoadConfigNeu() {
     InitIndivParameter();
 
     await UpdateInput();
+    tzSync();
     var sel = document.getElementById("Numbers_value1");
     UpdateInputIndividual(sel);
 	
@@ -2210,6 +2214,7 @@ async function UpdateAfterCategoryCheck() {
     category["Webhook"]["enabled"] = document.getElementById("Category_Webhook_enabled").checked;
 
     await UpdateInput();
+    tzSync();
     var sel = document.getElementById("Numbers_value1");
     UpdateInputIndividual(sel);
 }
@@ -2635,6 +2640,83 @@ function getParameterByName(name, url = window.location.href) {
 	
     return decodeURIComponent(results[2].replace(/\+/g, ' '));
 }	
+
+var tzList = null;   // [[region, code], ...] from timezones.html
+
+async function tzLoad() {
+    var sel = document.getElementById("System_TimeZone_region");
+    try {
+        const response = await fetch("timezones.html?v=$COMMIT_HASH");
+        if (!response.ok) {
+            throw new Error(response.status);
+        }
+        var doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        tzList = [];
+        doc.querySelectorAll("#data tr").forEach(function(tr) {
+            var td = tr.querySelectorAll("td");
+            if (td.length == 2) {
+                tzList.push([td[0].textContent.trim(), td[1].textContent.trim()]);
+            }
+        });
+    } catch (error) {
+        console.warn("Time zone list could not be loaded:", error);
+        tzList = [];
+    }
+
+    sel.innerHTML = "";
+    var custom = document.createElement("option");
+    custom.value = "";
+    custom.textContent = "Other / own code (enter below)";
+    sel.appendChild(custom);
+    tzList.forEach(function(tz) {
+        var opt = document.createElement("option");
+        opt.value = tz[0];
+        opt.textContent = tz[0].replace(/_/g, " ") + "  (" + tz[1] + ")";
+        sel.appendChild(opt);
+    });
+    tzSync();
+}
+
+function tzSelect() {
+    var sel = document.getElementById("System_TimeZone_region");
+    var input = document.getElementById("System_TimeZone_value1");
+    var tz = tzList ? tzList.find(function(t) { return t[0] == sel.value; }) : null;
+    if (tz) {
+        input.value = tz[1];
+        try { localStorage.setItem("tzRegion", tz[0]); } catch (e) {}
+    }
+}
+
+function tzSync() {
+    var sel = document.getElementById("System_TimeZone_region");
+    var input = document.getElementById("System_TimeZone_value1");
+    if (!sel || !input) {
+        return;
+    }
+    sel.disabled = input.disabled;
+    if (!tzList) {
+        return;     // list still loading, tzLoad() calls tzSync() again
+    }
+    var code = input.value.trim();
+    var matches = tzList.filter(function(t) { return t[1] == code; });
+    if (matches.length == 0) {
+        sel.value = "";
+        return;
+    }
+    if (matches.some(function(t) { return t[0] == sel.value; })) {
+        return;     // current selection already fits the code
+    }
+    // Several regions share one code: prefer the last choice in this browser, then Europe
+    var remembered = null;
+    try { remembered = localStorage.getItem("tzRegion"); } catch (e) {}
+    var pick = matches.find(function(t) { return t[0] == remembered; })
+            || matches.find(function(t) { return t[0] == "Europe/Berlin"; })
+            || matches.find(function(t) { return t[0].indexOf("Europe/") == 0; })
+            || matches[0];
+    sel.value = pick[0];
+}
+
+tzLoad();
 
 function InvertEnableItem(_cat, _param) {
     _zw = _cat + "_" + _param + "_enabled";
