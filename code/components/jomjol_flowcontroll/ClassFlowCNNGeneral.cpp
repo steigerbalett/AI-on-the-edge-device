@@ -839,7 +839,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                 roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("new");
                 continue;
             }
-            roi_change_t c = roiCompare(r->refInput, img->rgb_image, size);
+            roi_change_t c = roiCompare(r->refInput, img->rgb_image, size, img->channels);
             char buf[24];
             snprintf(buf, sizeof(buf), "%.1f/%d", c.meanDiff, c.bigPermille);
             roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string(buf);
@@ -939,6 +939,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                         f1 = tflite->GetOutputValue(0);
                         f2 = tflite->GetOutputValue(1);
 						float result = fmod(atan2(f1, f2) / (M_PI * 2) + 2, 1);
+                        GENERAL[n]->ROI[roi]->isReject = false; // was never reset: a pointer stayed "rejected" after one failed round
                               
                         if(GENERAL[n]->ROI[roi]->CCW) {
                             GENERAL[n]->ROI[roi]->result_float = 10 - (result * 10);

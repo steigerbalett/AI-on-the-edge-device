@@ -5,7 +5,8 @@ Keep the result of a ROI whose image did not change since its last evaluation, i
 On an ESP32 a digit network needs up to about 2 s per ROI, and on a meter usually only the last digit or pointer moves, so this
 shortens a round a lot. If no ROI changed, the model is not even loaded.
 
-- A ROI counts as unchanged if, after correcting a brightness difference, its pixels deviate on average by at most 3 (of 255)
+- A ROI counts as unchanged if, after matching brightness, contrast and colour of every channel to the reference (the camera
+  changes its exposure from round to round), its pixels deviate on average by at most 4 (of 255)
   and at most 1.5 % of the pixels deviate by more than 40. A moving drum or pointer changes a band of pixels strongly and is
   always evaluated again.
 - Every ROI is evaluated again after at most 9 reused rounds, and always after an unusable result (`N`, rejected).
