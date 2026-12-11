@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Models: only the newest model of every type is included (`dig-class100-0182-s2_q`, `dig-cont_0900_s3_q`, `dig-class11_2000_s2_q`, `ana-cont_1901_s0_q`), default `dig-class100-0182` (5.1 M instead of 16 M operations per digit, about 3x faster than `dig-cont_0900`) and `ana-cont_1901`. `CNNGoodThreshold` now also works for `dig-class100` (fit from the softmax of the logits, below the threshold the digit becomes `N` and is calculated)
 - Faster rounds: ROIs whose image did not change keep their last result (`SkipUnchangedROIs`, Digits and Analog, default on; re-evaluated after at most 9 rounds), the model is not loaded if nothing changed, covered pointers are not evaluated at all. The flow task runs on core 1 (core 0 runs WIFI). "Round timing" shows the reused ROIs and the deviation per ROI
 - Log: MQTT connection errors name the cause (socket errno, TLS error, WIFI RSSI; before: "Other event id:" without a number), every planned reboot is logged with its cause at level ERROR (e.g. `HTTP /reboot from 10.0.0.5`, `flow step failed 5x`, `watchdog`, `firmware update`) and shown after the next boot in "State before last reset" (the flow step there was always overwritten with "Flow task not yet created"), close icon of messages loaded with an absolute path
 - `MaxRateType` default `RateChange` with `MaxRateValue` 0.05 (per minute; `AbsoluteChange` grew after rejected rounds or outages until every reading was rejected)

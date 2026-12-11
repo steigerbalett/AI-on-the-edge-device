@@ -1093,6 +1093,31 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                         _result_save_file = GENERAL[n]->ROI[roi]->result_float;
                         
                         GENERAL[n]->ROI[roi]->isReject = false;
+
+                        // dig-class100: the model outputs logits. Same fit as for dig-cont: probability (softmax) of the
+                        // best class plus its more likely neighbour. Below CNNGoodThreshold the digit becomes 'N', so
+                        // it can be calculated from the previous value and the trend (before: never 'N' with class100)
+                        if (CNNType == Digit100 && CNNGoodThreshold > 0 && _num >= 0) {
+                            int classes = tflite->GetAnzOutPut(true);
+                            if (classes > 2) {
+                                float maxLogit = tflite->GetOutputValue(_num);
+                                double sum = 0;
+                                for (int c = 0; c < classes; ++c) {
+                                    sum += exp((double)tflite->GetOutputValue(c) - maxLogit);
+                                }
+                                double pBest = 1.0 / sum;
+                                double pPlus = exp((double)tflite->GetOutputValue((_num + 1) % classes) - maxLogit) / sum;
+                                double pMinus = exp((double)tflite->GetOutputValue((_num - 1 + classes) % classes) - maxLogit) / sum;
+                                float _fit = (float)(pBest + (pPlus > pMinus ? pPlus : pMinus));
+                                if (_fit < CNNGoodThreshold) {
+                                    GENERAL[n]->ROI[roi]->isReject = true;
+                                    GENERAL[n]->ROI[roi]->result_float = -1;
+                                    _result_save_file += 100;
+                                    LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Value Rejected due to Threshold (Fit: " + to_string(_fit) +
+                                                                           ", Threshold: " + to_string(CNNGoodThreshold) + ")");
+                                }
+                            }
+                        }
                         
                         ESP_LOGD(TAG, "Result General(Analog)%i - CCW: %d -  %f", roi, GENERAL[n]->ROI[roi]->CCW, GENERAL[n]->ROI[roi]->result_float);
 
