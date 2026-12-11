@@ -30,6 +30,7 @@ protected:
     CAlignAndCutImage *AlignAndCutImage;
     std::string FileStoreRefAlignment;
     float SAD_criteria;
+    string timingDetail;     // breakdown of the last doFlow() for "Round timing"
     bool ownsImageBasis;
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
     SemaphoreHandle_t AlgROIMutex;
@@ -41,6 +42,7 @@ protected:
     void SaveReferenceAlignmentValues();
 
 public:
+    string getTimingDetail(){return timingDetail;};
     CImageBasis *ImageBasis, *ImageTMP;
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
     ImageData *AlgROI;

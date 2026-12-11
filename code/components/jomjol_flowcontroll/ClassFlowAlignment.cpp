@@ -302,6 +302,9 @@ string ClassFlowAlignment::getHTMLSingleStep(string host)
 
 bool ClassFlowAlignment::doFlow(string time)
 {
+    const int64_t flowStartUs = esp_timer_get_time();
+    int64_t initialRotateUs = 0, alignUs = 0, previewUs = 0;
+    timingDetail = "";
     if (ImageBasis == NULL || !ImageBasis->ImageOkay()) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Alignment has no valid source image");
         return false;
@@ -389,6 +392,7 @@ bool ClassFlowAlignment::doFlow(string time)
         ImageBasis->RGBImageRelease();
     }
 
+    int64_t stepUs = esp_timer_get_time();
     if ((initialrotate != 0) || initialflip) {
         if (use_antialiasing) {
             rt.RotateAntiAliasing(initialrotate);
@@ -402,12 +406,19 @@ bool ClassFlowAlignment::doFlow(string time)
         }
     }
 
+    initialRotateUs = esp_timer_get_time() - stepUs;
+    stepUs = esp_timer_get_time();
+
     // no align algo if set to 3 = off //add disable aligment algo |01.2023
+    bool searched = false;
     if (References[0].alignment_algo != 3) {
         if (!AlignAndCutImage->Align(&References[0], &References[1])) {
             SaveReferenceAlignmentValues();
+            searched = true;
         }
     } // no align
+    alignUs = esp_timer_get_time() - stepUs;
+    stepUs = esp_timer_get_time();
 
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
     if (previewWanted || SaveAllFiles) {
@@ -437,9 +448,19 @@ bool ClassFlowAlignment::doFlow(string time)
         ImageTMP->SaveToFile(FormatFileName("/sdcard/img_tmp/alg_roi.jpg"));
     }
 
+    previewUs = esp_timer_get_time() - stepUs;
+
     // must be deleted to have memory space for loading tflite
     delete ImageTMP;
     ImageTMP = NULL;
+
+    timingDetail = "initial rotate " + std::to_string(initialRotateUs / 1000) +
+                   ", snapshot " + std::to_string(AlignAndCutImage->timeSnapshotUs / 1000) +
+                   ", markers " + std::to_string(AlignAndCutImage->timeFindUs / 1000) + (searched ? " (searched)" : " (fast)") +
+                   ", transform " + std::to_string(AlignAndCutImage->timeTransformUs / 1000) +
+                   ", align total " + std::to_string(alignUs / 1000) +
+                   ", preview/files " + std::to_string(previewUs / 1000) +
+                   ", before " + std::to_string((esp_timer_get_time() - flowStartUs - initialRotateUs - alignUs - previewUs) / 1000);
 
     // no align algo if set to 3 = off => no draw ref //add disable aligment algo |01.2023
     if (References[0].alignment_algo != 3) {

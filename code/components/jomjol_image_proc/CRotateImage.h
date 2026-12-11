@@ -23,6 +23,13 @@ class CRotateImage: public CImageBasis
         void RotateAntiAliasing(float _angle, int _centerx, int _centery);
 
         void Translate(int _dx, int _dy);
+
+        // Translate and then rotate in one pass over the image (same result as Translate() + Rotate(),
+        // but the full image is read, written and copied back once instead of twice)
+        void TranslateRotate(int _dx, int _dy, float _angle, int _centerx, int _centery);
+
+    private:
+        int preDx = 0, preDy = 0;   // translation applied before the rotation (TranslateRotate)
 };
 
-#endif //CROTATEIMAGE_H
+#endif //CROTATEIMAGE_H

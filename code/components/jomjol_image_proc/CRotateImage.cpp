@@ -165,6 +165,18 @@ void CRotateImage::Rotate(float _angle, int _centerx, int _centery)
             x_source += int(m[0][2]);
             y_source += int(m[1][2]);
 
+            // TranslateRotate: the rotation reads the translated image, which is filled outside the source
+            if ((preDx != 0) || (preDy != 0))
+            {
+                if ((x_source < 0) || (x_source >= org_width) || (y_source < 0) || (y_source >= org_height))
+                    x_source = -1;      // outside of the translated image
+                else
+                {
+                    x_source -= preDx;
+                    y_source -= preDy;
+                }
+            }
+
             if ((x_source >= 0) && (x_source < org_width) && (y_source >= 0) && (y_source < org_height))
             {
                 p_source = source + (channels * (y_source * org_width + x_source));
@@ -449,3 +461,18 @@ void CRotateImage::Translate(int _dx, int _dy)
 
 }
 
+
+
+void CRotateImage::TranslateRotate(int _dx, int _dy, float _angle, int _centerx, int _centery)
+{
+    if ((_angle == 0) || doflip) {
+        Translate(_dx, _dy);
+        Rotate(_angle, _centerx, _centery);
+        return;
+    }
+    preDx = _dx;
+    preDy = _dy;
+    Rotate(_angle, _centerx, _centery);
+    preDx = 0;
+    preDy = 0;
+}

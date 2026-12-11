@@ -9,6 +9,7 @@
 #include <limits.h>
 #include <new>
 #include <esp_log.h>
+#include "esp_timer.h"
 #include "psram.h"
 
 #include "../../include/defines.h"
@@ -82,6 +83,8 @@ bool CAlignAndCutImage::Align(RefInfo *_temp1, RefInfo *_temp2)
         return false;
     }
 
+    int64_t t0 = esp_timer_get_time();
+    timeSnapshotUs = timeFindUs = timeTransformUs = 0;
     uint8_t* source = RGBImageLock();
     if (source == NULL) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Align: unable to lock source image for snapshot");
@@ -99,6 +102,8 @@ bool CAlignAndCutImage::Align(RefInfo *_temp1, RefInfo *_temp2)
     ImageTMP->RGBImageRelease();
     RGBImageRelease();
 
+    int64_t t1 = esp_timer_get_time();
+    timeSnapshotUs = t1 - t0;
     CFindTemplate* ft = new (std::nothrow) CFindTemplate(
         "align", snapshot, channels, width, height, bpp);
     if (ft == NULL) {
@@ -121,6 +126,8 @@ bool CAlignAndCutImage::Align(RefInfo *_temp1, RefInfo *_temp2)
     _temp2->height = ft->tpl_height;
 
     delete ft;
+    int64_t t2 = esp_timer_get_time();
+    timeFindUs = t2 - t1;
 
     dx = _temp1->target_x - _temp1->found_x;
     dy = _temp1->target_y - _temp1->found_y;
@@ -139,8 +146,8 @@ bool CAlignAndCutImage::Align(RefInfo *_temp1, RefInfo *_temp2)
     d_winkel = (w_ist - w_org) * 180 / M_PI;
 
     CRotateImage rt("Align", this, ImageTMP);
-    rt.Translate(dx, dy);
-    rt.Rotate(d_winkel, _temp1->target_x, _temp1->target_y);
+    rt.TranslateRotate(dx, dy, d_winkel, _temp1->target_x, _temp1->target_y);
+    timeTransformUs = esp_timer_get_time() - t2;
     ESP_LOGD(TAG, "Alignment: dx %d - dy %d - rot %f", dx, dy, d_winkel);
 
     return (isSimilar1 && isSimilar2);

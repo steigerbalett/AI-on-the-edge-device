@@ -11,6 +11,7 @@ class CAlignAndCutImage : public CImageBasis
 {
     public:
         int t0_dx, t0_dy, t1_dx, t1_dy;
+        int64_t timeSnapshotUs = 0, timeFindUs = 0, timeTransformUs = 0;   // last Align(), for "Round timing"
         CImageBasis *ImageTMP;
         CAlignAndCutImage(std::string name, std::string _image) : CImageBasis(name, _image) {ImageTMP = NULL;};
         CAlignAndCutImage(std::string name, uint8_t* _rgb_image, int _channels, int _width, int _height, int _bpp) : CImageBasis(name, _rgb_image, _channels, _width, _height, _bpp) {ImageTMP = NULL;};
