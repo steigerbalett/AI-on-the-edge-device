@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Faster rounds: ROIs whose image did not change keep their last result (`SkipUnchangedROIs`, Digits and Analog, default on; re-evaluated after at most 9 rounds), the model is not loaded if nothing changed, covered pointers are not evaluated at all. The flow task runs on core 1 (core 0 runs WIFI). "Round timing" shows the reused ROIs and the deviation per ROI
 - Log: MQTT connection errors name the cause (socket errno, TLS error, WIFI RSSI; before: "Other event id:" without a number), every planned reboot is logged with its cause at level ERROR (e.g. `HTTP /reboot from 10.0.0.5`, `flow step failed 5x`, `watchdog`, `firmware update`) and shown after the next boot in "State before last reset" (the flow step there was always overwritten with "Flow task not yet created"), close icon of messages loaded with an absolute path
 - `MaxRateType` default `RateChange` with `MaxRateValue` 0.05 (per minute; `AbsoluteChange` grew after rejected rounds or outages until every reading was rejected)
 - Faster rounds: models stay in PSRAM (only a size/date check per round instead of reading 300+ KB from SD), the ROI preview (two JPEG encodings) is only made while the web UI requested it in the last 5 minutes or a webhook uploads it

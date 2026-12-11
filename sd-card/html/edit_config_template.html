@@ -772,6 +772,19 @@
             <td>$TOOLTIP_Digits_Model</td>
         </tr>
 		
+        <tr class="DigitItem">
+            <td class="indent1">
+                <label><class id="Digits_SkipUnchangedROIs_text" style="color:black;">Skip unchanged ROIs</class></label>
+            </td>
+            <td>
+                <select id="Digits_SkipUnchangedROIs_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_Digits_SkipUnchangedROIs</td>
+        </tr>
+
         <tr class="DigitItem expert" unused_id="ex91">
             <td class="indent1">
                 <input type="checkbox" id="Digits_CNNGoodThreshold_enabled" value="1"  onclick = 'InvertEnableItem("Digits", "CNNGoodThreshold")' unchecked >
@@ -824,6 +837,19 @@
                 <select required class="select_large" id="Analog_Model_value1"></select>
             </td>
             <td>$TOOLTIP_Analog_Model</td>
+        </tr>
+
+        <tr class="AnalogItem">
+            <td class="indent1">
+                <label><class id="Analog_SkipUnchangedROIs_text" style="color:black;">Skip unchanged ROIs</class></label>
+            </td>
+            <td>
+                <select id="Analog_SkipUnchangedROIs_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_Analog_SkipUnchangedROIs</td>
         </tr>
 
         <tr class="AnalogItem">
@@ -1949,9 +1975,11 @@ async function UpdateInput() {
     WriteParameter(param, category, "Alignment", "InitialRotate", false);
 
     WriteParameter(param, category, "Digits", "CNNGoodThreshold", true);
+    WriteParameter(param, category, "Digits", "SkipUnchangedROIs", false);
     WriteParameter(param, category, "Digits", "ROIImagesLocation", true);		
     WriteParameter(param, category, "Digits", "ROIImagesRetention", true);		
     
+    WriteParameter(param, category, "Analog", "SkipUnchangedROIs", false);
     WriteParameter(param, category, "Analog", "ROIImagesLocation", true);		
     WriteParameter(param, category, "Analog", "ROIImagesRetention", true);		
     
@@ -2114,10 +2142,12 @@ function ReadParameterAll() {
 
     ReadParameter(param, "Digits", "Model", false);
     ReadParameter(param, "Digits", "CNNGoodThreshold", true);
+    ReadParameter(param, "Digits", "SkipUnchangedROIs", false);
     ReadParameter(param, "Digits", "ROIImagesLocation", true);
     ReadParameter(param, "Digits", "ROIImagesRetention", true);
 
     ReadParameter(param, "Analog", "Model", false);
+    ReadParameter(param, "Analog", "SkipUnchangedROIs", false);
     ReadParameter(param, "Analog", "ROIImagesLocation", true);
     ReadParameter(param, "Analog", "ROIImagesRetention", true);
 

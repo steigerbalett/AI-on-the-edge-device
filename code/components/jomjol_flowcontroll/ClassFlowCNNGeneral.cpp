@@ -10,6 +10,8 @@
 #include "ClassLogFile.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"
+#include "RoiChange.h"
 
 #include "../../include/defines.h"
 #include "Helper.h"
@@ -28,6 +30,7 @@ ClassFlowCNNGeneral::ClassFlowCNNGeneral(ClassFlowAlignment *_flowalign, t_CNNTy
     modelxsize = 1;
     modelysize = 1;
     CNNGoodThreshold = 0.0;
+    skipUnchanged = true;
     ListFlowControll = NULL;
     previousElement = NULL;   
     SaveAllFiles = false; 
@@ -45,6 +48,8 @@ ClassFlowCNNGeneral::~ClassFlowCNNGeneral()
         if (sequence == NULL) continue;
         for (roi* region : sequence->ROI) {
             if (region == NULL) continue;
+            heap_caps_free(region->refInput);
+            region->refInput = NULL;
             delete region->image;
             region->image = NULL;
             delete region->image_org;
@@ -436,6 +441,10 @@ bool ClassFlowCNNGeneral::ReadParameter(FILE* pfile, string& aktparamgraph) {
             this->cnnmodelfile = splitted[1];
         }
         
+        if ((toUpper(splitted[0]) == "SKIPUNCHANGEDROIS") && (splitted.size() > 1)) {
+            skipUnchanged = alphanumericToBoolean(splitted[1]);
+        }
+
         if ((toUpper(splitted[0]) == "CNNGOODTHRESHOLD") && (splitted.size() > 1)) {
             if (isStringNumeric(splitted[1])) {
                 CNNGoodThreshold = std::stof(splitted[1]);
@@ -607,6 +616,8 @@ bool ClassFlowCNNGeneral::doFlow(string time) {
     int64_t startUs = esp_timer_get_time();
     timeLoadUs = timeAllocUs = timeInvokeUs = 0;
     invokeCount = 0;
+    roisReused = 0;
+    roiDiffs = "";
     timingDetail = "";
 
     if (!doAlignAndCut(time)){
@@ -626,6 +637,9 @@ bool ClassFlowCNNGeneral::doFlow(string time) {
                        ", allocate " + std::to_string(timeAllocUs / 1000) + ", " + std::to_string(invokeCount) + " ROIs " +
                        std::to_string(timeInvokeUs / 1000) + (invokeCount > 0 ? " (" + std::to_string(timeInvokeUs / 1000 / invokeCount) + "/ROI)" : "") +
                        ", rest " + std::to_string(restUs / 1000);
+        if (skipUnchanged) {
+            timingDetail += ", reused " + std::to_string(roisReused) + " (deviation " + roiDiffs + ")";
+        }
     }
 
     RemoveOldLogs();
@@ -801,6 +815,47 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
 
     string logPath = CreateLogFolder(time);
 
+    // Skip unchanged ROIs: decide before the model is loaded, so a round without changes needs no network at all
+    int roiTotal = 0, roiReused = 0;
+    roiDiffs = "";
+    for (general *sequence : GENERAL) {
+        for (roi *r : sequence->ROI) {
+            ++roiTotal;
+            r->reuse = false;
+            if (r->hidden) {
+                // covered pointer: its own reading is never used (calculated from the next higher pointer)
+                r->reuse = true;
+                r->isReject = false;
+                ++roiReused;
+                roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("hidden");
+                continue;
+            }
+            CImageBasis *img = r->image;
+            if (img == NULL || img->rgb_image == NULL) {
+                continue;
+            }
+            int size = img->width * img->height * img->channels;
+            if (!skipUnchanged || r->refInput == NULL || r->refSize != size) {
+                roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("new");
+                continue;
+            }
+            roi_change_t c = roiCompare(r->refInput, img->rgb_image, size);
+            char buf[24];
+            snprintf(buf, sizeof(buf), "%.1f/%d", c.meanDiff, c.bigPermille);
+            roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string(buf);
+            if (roiUnchanged(c) && r->lastValid && r->reuseRounds < ROI_SKIP_MAX_REUSE) {
+                r->reuse = true;
+                ++r->reuseRounds;
+                ++roiReused;
+            }
+        }
+    }
+    roisReused = roiReused;
+    if (roiTotal > 0 && roiReused == roiTotal) {
+        LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "All ROIs unchanged, network not needed this round");
+        return true;
+    }
+
     CTfLiteClass *tflite = new (std::nothrow) CTfLiteClass;
     if (tflite == NULL) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Unable to allocate CTfLiteClass object");
@@ -836,6 +891,27 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
         LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "Processing Number '" + GENERAL[n]->name + "'");
         // For each ROI
         for (int roi = 0; roi < GENERAL[n]->ROI.size(); ++roi) {
+            {
+                // Skip unchanged ROIs: keep result_float / result_klasse / isReject of the last evaluation
+                struct roi *cur = GENERAL[n]->ROI[roi];
+                if (cur->reuse) {
+                    continue;
+                }
+                // Reference for the next rounds = the input of this evaluation
+                cur->lastValid = false;
+                cur->reuseRounds = 0;
+                if (skipUnchanged && cur->image != NULL && cur->image->rgb_image != NULL) {
+                    int size = cur->image->width * cur->image->height * cur->image->channels;
+                    if (cur->refInput == NULL || cur->refSize != size) {
+                        heap_caps_free(cur->refInput);
+                        cur->refInput = static_cast<uint8_t*>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+                        cur->refSize = (cur->refInput != NULL) ? size : 0;
+                    }
+                    if (cur->refInput != NULL) {
+                        memcpy(cur->refInput, cur->image->rgb_image, size);
+                    }
+                }
+            }
             LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "ROI #" + std::to_string(roi) + " - TfLite");
             //ESP_LOGD(TAG, "General %d - TfLite", i);
 
@@ -1037,6 +1113,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                 default:
                     break;
             }
+            GENERAL[n]->ROI[roi]->lastValid = !GENERAL[n]->ROI[roi]->isReject && GENERAL[n]->ROI[roi]->result_float >= 0;
         }
     }
 

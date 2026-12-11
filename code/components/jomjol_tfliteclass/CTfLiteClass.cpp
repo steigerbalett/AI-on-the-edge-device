@@ -359,7 +359,11 @@ static void modelCacheStore(const std::string &fn, size_t size, time_t mtime, co
     }
 
     if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < size + MODEL_CACHE_PSRAM_RESERVE) {
-        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Model cache: not enough PSRAM, " + fn + " is read from SD every round");
+        static std::string reportedNoSpace;     // report once per model, not every round
+        if (reportedNoSpace.find("|" + fn + "|") == std::string::npos) {
+            reportedNoSpace += "|" + fn + "|";
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Model cache: not enough PSRAM, " + fn + " is read from SD every round");
+        }
         return;
     }
     slot->data = static_cast<unsigned char*>(malloc_psram_heap("Model cache", size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));

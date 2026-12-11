@@ -1862,7 +1862,9 @@ void InitializeFlowTask(void)
     SystemWatchdogStart();
 
     uint32_t stackSize = 16 * 1024;
-    xReturned = xTaskCreatePinnedToCore(&task_autodoFlow, "task_autodoFlow", stackSize, NULL, tskIDLE_PRIORITY + 2, &xHandletask_autodoFlow, 0);
+    // Core 1 (APP_CPU): core 0 runs WIFI and the network stack. The flow (alignment, neural networks) used to
+    // compete with them there for many seconds per round, while core 1 was almost idle
+    xReturned = xTaskCreatePinnedToCore(&task_autodoFlow, "task_autodoFlow", stackSize, NULL, tskIDLE_PRIORITY + 2, &xHandletask_autodoFlow, 1);
 
     if (xReturned != pdPASS)
     {

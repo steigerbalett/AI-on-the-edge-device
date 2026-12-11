@@ -23,7 +23,10 @@ class ClassFlowCNNGeneral :
 {
 protected:
     t_CNNType CNNType;
-    string timingDetail;      // breakdown of the last round (cut, model load, allocate, inference)
+    bool skipUnchanged;       // SkipUnchangedROIs: keep the result of ROIs whose image did not change
+    string timingDetail;
+    string roiDiffs;          // deviation of every ROI from its reference (mean/strong per mille) for the timing log
+    int roisReused = 0;      // breakdown of the last round (cut, model load, allocate, inference)
     int64_t timeLoadUs = 0, timeAllocUs = 0, timeInvokeUs = 0;
     int invokeCount = 0;
     std::vector<general*> GENERAL;

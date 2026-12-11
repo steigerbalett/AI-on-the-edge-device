@@ -17,6 +17,12 @@ struct roi {
     bool hidden;    // analog pointer covered: position is calculated from the next higher pointer
     string name;
     CImageBasis *image, *image_org;
+    // Skip unchanged ROIs: network input of the last real evaluation (PSRAM) and how often its result was reused
+    uint8_t *refInput = nullptr;
+    int refSize = 0;
+    int reuseRounds = 0;
+    bool lastValid = false;     // last real evaluation gave a usable result
+    bool reuse = false;         // this round: keep the previous result
 };
 
 /**
