@@ -8,6 +8,8 @@
 #include <sys/stat.h>
 #include <new>
 #include <limits.h>
+#include <cstring>
+#include "esp_heap_caps.h"
 
 // #define DEBUG_DETAIL_ON
 
@@ -296,6 +298,83 @@ long CTfLiteClass::GetFileSize(std::string filename)
 }
 
 
+/* Model cache: the models (e.g. 315 KB digits + 54 KB pointers) were read from the SD card in every round,
+   because the shared PSRAM region that holds the running model is reused for the camera image.
+   A copy of each model file now stays in its own PSRAM block; each round only checks size and
+   modification time of the file (one stat) and copies the model from PSRAM (a few ms instead of
+   several 100 ms SD read). A changed file is read again. If PSRAM is short, the cache is skipped. */
+#define MODEL_CACHE_ENTRIES        2
+#define MODEL_CACHE_PSRAM_RESERVE  (512 * 1024)   // keep at least this much PSRAM free for everything else
+
+struct ModelCacheEntry {
+    std::string name;
+    size_t size;
+    time_t mtime;
+    unsigned char *data;
+    uint32_t lastUse;
+};
+
+static ModelCacheEntry modelCache[MODEL_CACHE_ENTRIES];
+static uint32_t modelCacheClock = 0;
+
+static ModelCacheEntry *modelCacheFind(const std::string &fn, size_t size, time_t mtime)
+{
+    for (auto &e : modelCache) {
+        if (e.data != NULL && e.name == fn && e.size == size && e.mtime == mtime) {
+            e.lastUse = ++modelCacheClock;
+            return &e;
+        }
+    }
+    return NULL;
+}
+
+static void modelCacheStore(const std::string &fn, size_t size, time_t mtime, const unsigned char *src)
+{
+    ModelCacheEntry *slot = NULL;
+    for (auto &e : modelCache) {                    // same file with old content: replace it
+        if (e.data != NULL && e.name == fn) {
+            slot = &e;
+            break;
+        }
+    }
+    if (slot == NULL) {
+        for (auto &e : modelCache) {                // free slot
+            if (e.data == NULL) {
+                slot = &e;
+                break;
+            }
+        }
+    }
+    if (slot == NULL) {                             // least recently used
+        slot = &modelCache[0];
+        for (auto &e : modelCache) {
+            if (e.lastUse < slot->lastUse) {
+                slot = &e;
+            }
+        }
+    }
+    if (slot->data != NULL) {
+        free_psram_heap("Model cache", slot->data);
+        slot->data = NULL;
+    }
+
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < size + MODEL_CACHE_PSRAM_RESERVE) {
+        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Model cache: not enough PSRAM, " + fn + " is read from SD every round");
+        return;
+    }
+    slot->data = static_cast<unsigned char*>(malloc_psram_heap("Model cache", size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (slot->data == NULL) {
+        return;
+    }
+    memcpy(slot->data, src, size);
+    slot->name = fn;
+    slot->size = size;
+    slot->mtime = mtime;
+    slot->lastUse = ++modelCacheClock;
+    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Model cache: " + fn + " (" + std::to_string(size) + " bytes) kept in PSRAM");
+}
+
+
 bool CTfLiteClass::ReadFileToModel(std::string _fn)
 {
     LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "CTfLiteClass::ReadFileToModel: " + _fn);
@@ -304,19 +383,14 @@ bool CTfLiteClass::ReadFileToModel(std::string _fn)
         return false;
     }
 
-    const long size = GetFileSize(_fn);
-    if (size <= 0) {
+    struct stat st;
+    if (stat(_fn.c_str(), &st) != 0 || st.st_size <= 0) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Model file is missing or empty: " + _fn);
         return false;
     }
+    const long size = st.st_size;
     if (static_cast<unsigned long>(size) > static_cast<unsigned long>(MAX_MODEL_SIZE)) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Model file is larger than the reserved shared model region: " + _fn);
-        return false;
-    }
-
-    FILE *pFile = fopen(_fn.c_str(), "rb");
-    if (pFile == NULL) {
-        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ReadFileToModel: Could not open model file " + _fn);
         return false;
     }
 
@@ -325,9 +399,21 @@ bool CTfLiteClass::ReadFileToModel(std::string _fn)
         modelMemoryClaimed = (modelfile != NULL);
     }
     if (modelfile == NULL) {
-        fclose(pFile);
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ReadFileToModel: Unable to claim shared model memory");
         LogFile.WriteHeapInfo("CTfLiteClass::ReadFileToModel");
+        return false;
+    }
+
+    ModelCacheEntry *cached = modelCacheFind(_fn, static_cast<size_t>(size), st.st_mtime);
+    if (cached != NULL) {
+        memcpy(modelfile, cached->data, cached->size);
+        LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "ReadFileToModel: " + _fn + " from PSRAM cache");
+        return true;
+    }
+
+    FILE *pFile = fopen(_fn.c_str(), "rb");
+    if (pFile == NULL) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ReadFileToModel: Could not open model file " + _fn);
         return false;
     }
 
@@ -342,6 +428,8 @@ bool CTfLiteClass::ReadFileToModel(std::string _fn)
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "ReadFileToModel: Short read or close error while loading " + _fn);
         return false;
     }
+
+    modelCacheStore(_fn, static_cast<size_t>(size), st.st_mtime, modelfile);
 
 #ifdef DEBUG_DETAIL_ON
     LogFile.WriteHeapInfo("CTLiteClass::Alloc modelfile successful");

@@ -46,6 +46,12 @@ public:
     ImageData *AlgROI;
     esp_err_t SendAlgROIToHTTP(httpd_req_t *req);
     ImageData *GetAlgROICopy(void);
+
+    // The ROI preview (two JPEG encodings per round) is only made when somebody looks at it:
+    // web UI request within the last ALGROI_PREVIEW_IDLE_US, or a webhook that uploads it.
+    static void NotePreviewRequest(void);
+    static bool PreviewWanted(void);
+    static bool previewNeededByUpload;
 #endif
 
     ClassFlowAlignment(std::vector<ClassFlow *> *lfc);

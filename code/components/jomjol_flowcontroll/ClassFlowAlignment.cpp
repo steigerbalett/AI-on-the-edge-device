@@ -11,6 +11,7 @@
 #include "../../include/defines.h"
 #include <new>
 #include <cstring>
+#include "esp_timer.h"
 
 static const char *TAG = "ALIGN";
 
@@ -89,6 +90,25 @@ ClassFlowAlignment::~ClassFlowAlignment()
 }
 
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
+#define ALGROI_PREVIEW_IDLE_US (5LL * 60 * 1000 * 1000)   // 5 minutes
+
+static volatile int64_t lastPreviewRequestUs = 0;          // 0 = never requested since boot
+bool ClassFlowAlignment::previewNeededByUpload = false;
+
+void ClassFlowAlignment::NotePreviewRequest(void)
+{
+    lastPreviewRequestUs = esp_timer_get_time();
+}
+
+bool ClassFlowAlignment::PreviewWanted(void)
+{
+    if (previewNeededByUpload) {
+        return true;
+    }
+    int64_t last = lastPreviewRequestUs;
+    return last != 0 && (esp_timer_get_time() - last) < ALGROI_PREVIEW_IDLE_US;
+}
+
 bool ClassFlowAlignment::PublishAlgROI(const ImageData *image)
 {
     if (image == NULL || image->size == 0 || image->size > MAX_JPG_SIZE ||
@@ -288,15 +308,26 @@ bool ClassFlowAlignment::doFlow(string time)
     }
 
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
+    // Nobody looks at the preview: skip both JPEG encodings of this round (saves several 100 ms).
+    // The old preview is dropped, so a browser opened later gets "at work" until the next round
+    // instead of an outdated picture.
+    const bool previewWanted = PreviewWanted();
+    if (!previewWanted && AlgROIMutex != NULL && xSemaphoreTake(AlgROIMutex, portMAX_DELAY) == pdTRUE) {
+        if (AlgROI != NULL) {
+            AlgROI->size = 0;
+        }
+        (void)xSemaphoreGive(AlgROIMutex);
+    }
+
     // Encode into a private temporary buffer, then publish the complete JPEG.
     // HTTP readers never observe a buffer while the encoder is modifying it.
-    ImageData *initialPreview = ImageBasis->writeToMemoryAsJPG(90);
+    ImageData *initialPreview = previewWanted ? ImageBasis->writeToMemoryAsJPG(90) : NULL;
     if (initialPreview != NULL) {
         if (!PublishAlgROI(initialPreview)) {
             LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to publish initial ROI preview");
         }
         delete initialPreview;
-    } else {
+    } else if (previewWanted) {
         LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to create initial ROI preview");
         LogFile.WriteHeapInfo("ClassFlowAlignment-doFlow");
     }
@@ -379,21 +410,25 @@ bool ClassFlowAlignment::doFlow(string time)
     } // no align
 
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
-    // no align algo if set to 3 = off => no draw ref //add disable aligment algo |01.2023
-    if (References[0].alignment_algo != 3) {
-        DrawRef(ImageTMP);
-    }
-
-    flowctrl.DigitDrawROI(ImageTMP);
-    flowctrl.AnalogDrawROI(ImageTMP);
-    ImageData *alignedPreview = ImageTMP->writeToMemoryAsJPG(90);
-    if (alignedPreview != NULL) {
-        if (!PublishAlgROI(alignedPreview)) {
-            LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to publish aligned ROI preview");
+    if (previewWanted || SaveAllFiles) {
+        // no align algo if set to 3 = off => no draw ref //add disable aligment algo |01.2023
+        if (References[0].alignment_algo != 3) {
+            DrawRef(ImageTMP);
         }
-        delete alignedPreview;
-    } else {
-        LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to create aligned ROI preview");
+
+        flowctrl.DigitDrawROI(ImageTMP);
+        flowctrl.AnalogDrawROI(ImageTMP);
+    }
+    if (previewWanted) {
+        ImageData *alignedPreview = ImageTMP->writeToMemoryAsJPG(90);
+        if (alignedPreview != NULL) {
+            if (!PublishAlgROI(alignedPreview)) {
+                LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to publish aligned ROI preview");
+            }
+            delete alignedPreview;
+        } else {
+            LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to create aligned ROI preview");
+        }
     }
 #endif
 

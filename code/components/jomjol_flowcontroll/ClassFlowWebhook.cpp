@@ -117,6 +117,9 @@ bool ClassFlowWebhook::ReadParameter(FILE* pfile, string& aktparamgraph)
         }
     }
     
+#ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
+    ClassFlowAlignment::previewNeededByUpload = (WebhookUploadImg != 0);
+#endif
     WebhookInit(uri,apikey);
 
     if (uri.empty())
