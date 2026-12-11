@@ -9,6 +9,7 @@
 #include "CTfLiteClass.h"
 #include "ClassLogFile.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 
 #include "../../include/defines.h"
 #include "Helper.h"
@@ -603,13 +604,29 @@ bool ClassFlowCNNGeneral::doFlow(string time) {
       return true;
     }
 
+    int64_t startUs = esp_timer_get_time();
+    timeLoadUs = timeAllocUs = timeInvokeUs = 0;
+    invokeCount = 0;
+    timingDetail = "";
+
     if (!doAlignAndCut(time)){
         return false;
     }
+    int64_t cutUs = esp_timer_get_time() - startUs;
 
     LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "doFlow after alignment");
 
     doNeuralNetwork(time);
+
+    {
+        int64_t totalUs = esp_timer_get_time() - startUs;
+        int64_t restUs = totalUs - cutUs - timeLoadUs - timeAllocUs - timeInvokeUs;
+        std::string model = cnnmodelfile.substr(cnnmodelfile.find_last_of('/') + 1);
+        timingDetail = model + ": cut " + std::to_string(cutUs / 1000) + ", load " + std::to_string(timeLoadUs / 1000) +
+                       ", allocate " + std::to_string(timeAllocUs / 1000) + ", " + std::to_string(invokeCount) + " ROIs " +
+                       std::to_string(timeInvokeUs / 1000) + (invokeCount > 0 ? " (" + std::to_string(timeInvokeUs / 1000 / invokeCount) + "/ROI)" : "") +
+                       ", rest " + std::to_string(restUs / 1000);
+    }
 
     RemoveOldLogs();
 
@@ -794,14 +811,20 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
     zwcnn = FormatFileName(zwcnn);
     ESP_LOGD(TAG, "%s", zwcnn.c_str());
 
-    if (!tflite->LoadModel(zwcnn)) {
+    int64_t loadStartUs = esp_timer_get_time();
+    bool modelLoaded = tflite->LoadModel(zwcnn);
+    timeLoadUs = esp_timer_get_time() - loadStartUs;
+    if (!modelLoaded) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Can't load tflite model " + cnnmodelfile + " -> Exec aborted this round!");
         LogFile.WriteHeapInfo("doNeuralNetwork-LoadModel");
         delete tflite;
         return false;
     }
 
-    if (!tflite->MakeAllocate()) {
+    int64_t allocStartUs = esp_timer_get_time();
+    bool allocated = tflite->MakeAllocate();
+    timeAllocUs = esp_timer_get_time() - allocStartUs;
+    if (!allocated) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Can't allocate tfilte model -> Exec aborted this round!");
         LogFile.WriteHeapInfo("doNeuralNetwork-MakeAllocate");
         delete tflite;
@@ -828,7 +851,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                             LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "CNN input image could not be copied into Tensor Arena");
                             continue;
                         }
-                        tflite->Invoke();
+                        { int64_t invokeStartUs = esp_timer_get_time(); tflite->Invoke(); timeInvokeUs += esp_timer_get_time() - invokeStartUs; ++invokeCount; }
                         if (!tflite->LastInvokeSucceeded()) {
                             GENERAL[n]->ROI[roi]->isReject = true;
                             GENERAL[n]->ROI[roi]->result_float = -1;
@@ -892,7 +915,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                             LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "CNN input image could not be copied into Tensor Arena");
                             continue;
                         }
-                        tflite->Invoke();
+                        { int64_t invokeStartUs = esp_timer_get_time(); tflite->Invoke(); timeInvokeUs += esp_timer_get_time() - invokeStartUs; ++invokeCount; }
                         if (!tflite->LastInvokeSucceeded()) {
                             GENERAL[n]->ROI[roi]->isReject = true;
                             GENERAL[n]->ROI[roi]->result_float = -1;
@@ -974,7 +997,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                             LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "CNN input image could not be copied into Tensor Arena");
                             continue;
                         }
-                        tflite->Invoke();
+                        { int64_t invokeStartUs = esp_timer_get_time(); tflite->Invoke(); timeInvokeUs += esp_timer_get_time() - invokeStartUs; ++invokeCount; }
                         if (!tflite->LastInvokeSucceeded()) {
                             GENERAL[n]->ROI[roi]->isReject = true;
                             GENERAL[n]->ROI[roi]->result_float = -1;

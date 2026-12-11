@@ -26,6 +26,8 @@
 #include <sys/stat.h>
 
 #include "MainFlowControl.h"
+#include "SystemWatchdog.h"
+#include <lwip/sockets.h>
 #include "server_file.h"
 #include "server_help.h"
 #include "server_GPIO.h"
@@ -574,9 +576,43 @@ void task_reboot(void *DeleteMainFlow)
     vTaskDelete(NULL); // Delete this task if it comes to this point
 }
 
-void doReboot()
+std::string rebootCauseFromRequest(httpd_req_t *req, const char *what)
 {
-    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Reboot triggered by Software (5s)");
+    std::string cause = std::string("HTTP ") + what;
+    struct sockaddr_in6 addr;
+    socklen_t len = sizeof(addr);
+    int sock = httpd_req_to_sockfd(req);
+    if (sock >= 0 && getpeername(sock, (struct sockaddr *)&addr, &len) == 0)
+    {
+        char ip[48] = {0};
+        if (addr.sin6_family == AF_INET6)
+        {
+            // IPv4 clients show up as IPv4-mapped IPv6 address (::ffff:a.b.c.d)
+            const uint8_t *b = (const uint8_t *)&addr.sin6_addr;
+            bool mapped = true;
+            for (int i = 0; i < 10; ++i)
+                mapped &= (b[i] == 0);
+            mapped &= (b[10] == 0xff && b[11] == 0xff);
+            if (mapped)
+                snprintf(ip, sizeof(ip), "%u.%u.%u.%u", b[12], b[13], b[14], b[15]);
+            else
+                inet6_ntoa_r(addr.sin6_addr, ip, sizeof(ip));
+        }
+        else if (addr.sin6_family == AF_INET)
+        {
+            inet_ntoa_r(((struct sockaddr_in *)&addr)->sin_addr, ip, sizeof(ip));
+        }
+        if (ip[0])
+            cause += std::string(" from ") + ip;
+    }
+    return cause;
+}
+
+void doReboot(const char *cause)
+{
+    SystemWatchdogNoteReboot(cause);
+    // Level ERROR: also visible with the default log level, so a planned reboot can be told apart from a crash
+    LogFile.WriteToFile(ESP_LOG_ERROR, TAG, std::string("Reboot requested (") + cause + "), restart in 5 s");
     LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Reboot in 5sec");
 
     BaseType_t xReturned = xTaskCreate(&task_reboot, "task_reboot", configMINIMAL_STACK_SIZE * 4, (void *)true, 10, NULL);
@@ -590,6 +626,7 @@ void doReboot()
 
 void doRebootOTA()
 {
+    SystemWatchdogNoteReboot("firmware update");
     LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Reboot in 5sec");
 
     Camera.LightOnOff(false);
@@ -641,9 +678,10 @@ esp_err_t handler_reboot(httpd_req_t *req)
         "</body></html>";
 
     httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    std::string cause = rebootCauseFromRequest(req, "/reboot");
     httpd_resp_send(req, response.c_str(), strlen(response.c_str()));
 
-    doReboot();
+    doReboot(cause.c_str());
 
 #ifdef DEBUG_DETAIL_ON
     LogFile.WriteHeapInfo("handler_reboot - Done");

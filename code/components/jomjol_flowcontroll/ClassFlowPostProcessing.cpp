@@ -795,8 +795,8 @@ bool ClassFlowPostProcessing::InitNUMBERS() {
         _number->PreValueOkay = false;
         _number->AllowNegativeRates = false;
         _number->IgnoreLeadingNaN = false;
-        _number->MaxRateValue = 0.1;
-        _number->MaxRateType = AbsoluteChange;
+        _number->MaxRateValue = 0.05;
+        _number->MaxRateType = RateChange; // per minute: does not grow with the interval, after outages or rejected rounds
         _number->useMaxRateValue = false;
         _number->checkDigitIncreaseConsistency = false;
         _number->DecimalShift = 0;

@@ -23,6 +23,9 @@ class ClassFlowCNNGeneral :
 {
 protected:
     t_CNNType CNNType;
+    string timingDetail;      // breakdown of the last round (cut, model load, allocate, inference)
+    int64_t timeLoadUs = 0, timeAllocUs = 0, timeInvokeUs = 0;
+    int invokeCount = 0;
     std::vector<general*> GENERAL;
     float CNNGoodThreshold;
 
@@ -72,6 +75,7 @@ public:
     void UpdateNameNumbers(std::vector<std::string> *_name_numbers);
 
     t_CNNType getCNNType(){return CNNType;};
+    string getTimingDetail(){return timingDetail;};
 
     string name(){return "ClassFlowCNNGeneral";}; 
 };

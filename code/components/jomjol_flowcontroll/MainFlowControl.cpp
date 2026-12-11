@@ -315,9 +315,10 @@ esp_err_t handler_init(httpd_req_t *req)
     // Apply the configuration with a reboot instead.
     LogFile.WriteToFile(ESP_LOG_INFO, TAG, "/doinit requested -> rebooting to apply the configuration");
     const char *resp_str = "Reboot to apply the configuration<br>";
+    std::string cause = rebootCauseFromRequest(req, "/doinit");
     httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
 
-    doReboot();
+    doReboot(cause.c_str());
 
 #ifdef DEBUG_DETAIL_ON
     LogFile.WriteHeapInfo("handler_init - Done");

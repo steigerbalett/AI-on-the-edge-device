@@ -239,7 +239,11 @@ void ClassFlowControll::SetInitialParameter(void)
     flowtakeimage = NULL;
     disabled = false;
     aktRunNr = 0;
-    setStatus("Flow task not yet created", "Flow task not yet created");
+    // Not via setStatus(): the global flow object is constructed before the watchdog has logged the
+    // state of the last reset, and the step saved in RTC memory must not be overwritten here
+    std::lock_guard<std::mutex> lock(statusMutex);
+    aktstatus = "Flow task not yet created";
+    aktstatusWithTime = "Flow task not yet created";
 }
 
 bool ClassFlowControll::getIsAutoStart(void)
@@ -460,7 +464,7 @@ bool ClassFlowControll::doFlow(string time)
             result = false;
             if (repeat > 5) {
                 LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Wiederholung 5x nicht erfolgreich --> reboot");
-                doReboot();
+                doReboot(("flow step failed 5x: " + FlowControll[i]->name()).c_str());
                 //Step was repeated 5x --> reboot
             }
         }
@@ -473,6 +477,10 @@ bool ClassFlowControll::doFlow(string time)
             stepName = stepName.substr(9);
         }
         roundSteps += (roundSteps.empty() ? "" : ", ") + stepName + " " + to_string((esp_timer_get_time() - stepStartUs) / 1000) + " ms";
+        std::string stepDetail = FlowControll[i]->getTimingDetail();
+        if (!stepDetail.empty()) {
+            roundSteps += " [" + stepDetail + "]";
+        }
         
         #ifdef DEBUG_DETAIL_ON  
             LogFile.WriteHeapInfo("ClassFlowControll::doFlow");
@@ -662,7 +670,7 @@ bool ClassFlowControll::ReadParameter(FILE* pfile, string& aktparamgraph)
                 // reboot necessary so that the new wlan.ini is also used !!!
                 fclose(pfile);
                 LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Rebooting to activate new RSSITHRESHOLD ...");
-                doReboot();
+                doReboot("new RSSIThreshold");
             }
         }
         #endif
@@ -671,8 +679,8 @@ bool ClassFlowControll::ReadParameter(FILE* pfile, string& aktparamgraph)
             if (ChangeHostName(WLAN_CONFIG_FILE, splitted[1])) {
                 // reboot necessary so that the new wlan.ini is also used !!!
                 fclose(pfile);
-                LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Rebooting to activate new HOSTNAME...");             
-                doReboot();
+                LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Rebooting to activate new HOSTNAME...");
+                doReboot("new hostname");
             }
         }
 

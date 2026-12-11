@@ -48,6 +48,8 @@ public:
 	virtual bool doFlow(string time);
 	virtual string getHTMLSingleStep(string host);
 	virtual string name(){return "ClassFlow";};
+	// Optional breakdown of the last doFlow() for the "Round timing" log line (empty = none)
+	virtual string getTimingDetail(){return "";};
 
 };
 

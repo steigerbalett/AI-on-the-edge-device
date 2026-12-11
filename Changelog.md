@@ -1,6 +1,8 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Log: MQTT connection errors name the cause (socket errno, TLS error, WIFI RSSI; before: "Other event id:" without a number), every planned reboot is logged with its cause at level ERROR (e.g. `HTTP /reboot from 10.0.0.5`, `flow step failed 5x`, `watchdog`, `firmware update`) and shown after the next boot in "State before last reset" (the flow step there was always overwritten with "Flow task not yet created"), close icon of messages loaded with an absolute path
+- `MaxRateType` default `RateChange` with `MaxRateValue` 0.05 (per minute; `AbsoluteChange` grew after rejected rounds or outages until every reading was rejected)
 - Faster rounds: models stay in PSRAM (only a size/date check per round instead of reading 300+ KB from SD), the ROI preview (two JPEG encodings) is only made while the web UI requested it in the last 5 minutes or a webhook uploads it
 - Cleanup: duplicate web UI functions removed (`DeleteNUMBER` was defined twice with different checks, `SaveConfigToServer`/`getConfig` in two files), webhook "upload image on error" used a field that was never set (random result), extended consistency check (`checkDigitConsistency`) uses integer math (wrong digits for values with more than ~7 digits), template config.ini used the wrong key `AnalogDigitTransitionStart` and an unused analog `CNNGoodThreshold`
 - Unreadable digits (`N`) are interpolated from the digits before and after them, the previous value and the trend of the last readings; the readable digit above an `N` may be corrected by one (better 9 → 0 transitions)

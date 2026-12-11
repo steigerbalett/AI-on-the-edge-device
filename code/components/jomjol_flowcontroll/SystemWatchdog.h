@@ -61,6 +61,10 @@ void SystemWatchdogRoundDone(int round);
 /* Flow: current flow step (copied into RTC memory, no allocation) */
 void SystemWatchdogSetStep(const char *step);
 
+/* A reboot is about to happen: keep the cause in RTC memory, it is logged after the next boot
+   (later step changes during the shutdown are ignored) */
+void SystemWatchdogNoteReboot(const char *cause);
+
 /* Flow task: check the heap after a round. Triggers a planned reboot if it stays too low. Returns true if a reboot was triggered */
 bool SystemWatchdogCheckHeap(void);
 

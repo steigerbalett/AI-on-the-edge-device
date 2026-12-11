@@ -183,8 +183,28 @@ static esp_err_t mqtt_event_handler_cb(esp_mqtt_event_handle_t event) {
                 LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Connection refused, not authorized. Check username/password (0x05)");
             }
             else {
-                LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Other event id:" + event->error_handle->connect_return_code);
-                ESP_LOGE(TAG, "Other event id:%d", event->error_handle->connect_return_code);
+                // Before: "Other event id:" + int moved the string pointer instead of appending the number,
+                // so the log line never said what went wrong
+                const esp_mqtt_error_codes_t *e = event->error_handle;
+                std::string msg;
+                if (e->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT) {
+                    msg = "Connection error (TCP/TLS): socket errno " + std::to_string(e->esp_transport_sock_errno);
+                    if (e->esp_transport_sock_errno != 0)
+                        msg += " (" + std::string(strerror(e->esp_transport_sock_errno)) + ")";
+                    if (e->esp_tls_last_esp_err != 0)
+                        msg += ", tls " + std::string(esp_err_to_name(e->esp_tls_last_esp_err));
+                    msg += ", WIFI RSSI " + std::to_string(get_WIFI_RSSI());
+                }
+                else if (e->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED) {
+                    msg = "Connection refused, return code " + std::to_string(e->connect_return_code);
+                }
+                else if (e->error_type == MQTT_ERROR_TYPE_SUBSCRIBE_FAILED) {
+                    msg = "Subscribe failed";
+                }
+                else {
+                    msg = "Error type " + std::to_string(e->error_type) + ", return code " + std::to_string(e->connect_return_code);
+                }
+                LogFile.WriteToFile(ESP_LOG_ERROR, TAG, msg);
             }
 
             #ifdef DEBUG_DETAIL_ON 

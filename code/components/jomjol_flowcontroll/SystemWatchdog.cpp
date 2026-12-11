@@ -27,7 +27,7 @@
 static const char *TAG = "SYSWD";
 
 #define SYSWD_RTC_MAGIC 0x57445359 // "YSDW"
-#define SYSWD_STEP_LEN  40
+#define SYSWD_STEP_LEN  64
 
 typedef enum
 {
@@ -55,6 +55,7 @@ static TaskHandle_t s_task = NULL;
 static volatile int64_t s_lastProgress_us = 0; // last round start or end, 0 = no round started yet
 static volatile long s_interval_ms = 0;
 static volatile bool s_rebootRequested = false;
+static volatile bool s_stepLocked = false; // a reboot cause was noted, later steps (shutdown) must not overwrite it
 static int s_heapLowRounds = 0;
 
 static uint32_t rtcChecksum(const syswd_rtc_t *rtc)
@@ -244,12 +245,26 @@ uint32_t SystemWatchdogGetRebootCount(void)
 
 void SystemWatchdogSetStep(const char *step)
 {
-    if (!rtcValid() || step == NULL)
+    if (!rtcValid() || step == NULL || s_stepLocked)
         return;
 
     strncpy(s_rtc.step, step, SYSWD_STEP_LEN - 1);
     s_rtc.step[SYSWD_STEP_LEN - 1] = '\0';
     rtcSeal();
+}
+
+void SystemWatchdogNoteReboot(const char *cause)
+{
+    if (cause == NULL || s_stepLocked)
+        return;
+
+    if (rtcValid())
+    {
+        snprintf(s_rtc.step, SYSWD_STEP_LEN, "Reboot: %s", cause);
+        rtcSeal();
+    }
+    s_stepLocked = true;
+    rtcUpdate();
 }
 
 void SystemWatchdogSetFlowInterval(long interval_ms)
@@ -344,7 +359,7 @@ static void task_systemWatchdog(void *pvParameter)
             {
                 // Planned reboot (reboot task stops camera, MQTT and WIFI). If it hangs, restart hard after 60 s.
                 rebootDeadline_us = now_us + 60LL * 1000000;
-                BaseType_t ok = xTaskCreate([](void *) { doReboot(); vTaskDelete(NULL); }, "syswd_reboot", 4096, NULL, tskIDLE_PRIORITY + 5, NULL);
+                BaseType_t ok = xTaskCreate([](void *) { doReboot("watchdog"); vTaskDelete(NULL); }, "syswd_reboot", 4096, NULL, tskIDLE_PRIORITY + 5, NULL);
                 if (ok != pdPASS)
                     esp_restart();
             }
