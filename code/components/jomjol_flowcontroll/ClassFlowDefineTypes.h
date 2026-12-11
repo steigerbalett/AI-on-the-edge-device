@@ -52,6 +52,7 @@ struct NumberPost {
     time_t timeStampTimeUTC;    // FIXME: not used; can be removed.
     string timeStamp;           // localTimeStr; timestamp of last valid reading formatted as local time
     double FlowRateAct;         // currentRate; ΔValue/min; since usage is not limited to water meters, the physical unit is not known.
+    double TrendRate;           // smoothed ΔValue/min of the last accepted readings; predicts the value when a digit is unreadable
     double PreValue;            // lastValidValue; most recent value that could be read w/o any errors
     double Value;               // value; most recent readout; may include corrections
     string ReturnRateValue;     // currentRateStr; current normalized rate; ΔValue/min

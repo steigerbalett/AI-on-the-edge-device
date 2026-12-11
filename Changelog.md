@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Unreadable digits (`N`) are interpolated from the digits before and after them, the previous value and the trend of the last readings; the readable digit above an `N` may be corrected by one (better 9 → 0 transitions)
 - Analog ROIs: new option "Pointer covered / not readable" (7th value `true` in the ROI line). The covered pointer is calculated from the position of the next higher pointer and corrected by the next lower one; a covered first pointer becomes `N` and is calculated from the previous value
 - Setup wizard: no reboot hints after saving single steps (the wizard reboots once at the end), alignment page shows which marker is still missing, time zone as region dropdown on the configuration page (code is filled in, own codes still possible)
 - Setup wizard: new step 6 "MQTT / Home Assistant and current meter reading" (8 steps now), menu System -> "Restart Setup Wizard", "Complete Setup + Reboot" waits until config.ini is saved

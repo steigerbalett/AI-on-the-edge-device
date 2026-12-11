@@ -4,6 +4,7 @@
 
 #include <iomanip>
 #include <sstream>
+#include <algorithm>
 #include <new>
 #include <memory>
 #include <cerrno>
@@ -790,6 +791,7 @@ bool ClassFlowPostProcessing::InitNUMBERS() {
         }
 
         _number->FlowRateAct = 0; // m3 / min
+        _number->TrendRate = 0;
         _number->PreValueOkay = false;
         _number->AllowNegativeRates = false;
         _number->IgnoreLeadingNaN = false;
@@ -955,9 +957,16 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
         if (findDelimiterPos(NUMBERS[j]->ReturnValue, "N") != std::string::npos) {
             if (PreValueUse && NUMBERS[j]->PreValueOkay) {
                 double tolerance = std::max(2.0, (double)NUMBERS[j]->ChangeRateThreshold) / pow(10, NUMBERS[j]->Nachkomma);
-                NUMBERS[j]->ReturnValue = ErsetzteN(NUMBERS[j]->ReturnValue, NUMBERS[j]->PreValue, NUMBERS[j]->AllowNegativeRates, tolerance);
-                LogFile.WriteToFile(ESP_LOG_INFO, TAG, NUMBERS[j]->name + ": unreadable digit calculated: Raw " + NUMBERS[j]->ReturnRawValue +
-                                    " -> " + NUMBERS[j]->ReturnValue + " (previous value " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + ")");
+                // Trend: value expected from the rate of the last accepted readings (only if they are recent)
+                double minutesSincePre = LastPreValueTimeDifference / 60;
+                double expected = NUMBERS[j]->PreValue;
+                if (minutesSincePre > 0 && minutesSincePre <= 60) {
+                    expected += NUMBERS[j]->TrendRate * minutesSincePre;
+                }
+                NUMBERS[j]->ReturnValue = ErsetzteN(NUMBERS[j]->ReturnValue, NUMBERS[j]->PreValue, NUMBERS[j]->AllowNegativeRates, tolerance, expected);
+                LogFile.WriteToFile(ESP_LOG_INFO, TAG, NUMBERS[j]->name + ": unreadable digit interpolated: Raw " + NUMBERS[j]->ReturnRawValue +
+                                    " -> " + NUMBERS[j]->ReturnValue + " (previous value " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) +
+                                    ", expected by trend " + RundeOutput(expected, NUMBERS[j]->Nachkomma) + ")");
             }
             else {
                 string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText;
@@ -1083,6 +1092,22 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
         }
         
         NUMBERS[j]->ReturnChangeAbsolute = RundeOutput(NUMBERS[j]->Value - NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
+
+        // Trend for interpolating unreadable digits: smoothed rate of accepted readings, reset after long gaps
+        {
+            double minutes = difftime(imagetime, NUMBERS[j]->timeStampLastPreValue) / 60;
+            if (NUMBERS[j]->PreValueOkay && minutes > 0 && minutes <= 60) {
+                double rate = (NUMBERS[j]->Value - NUMBERS[j]->PreValue) / minutes;
+                if (rate < 0 && !NUMBERS[j]->AllowNegativeRates) {
+                    rate = 0;
+                }
+                NUMBERS[j]->TrendRate = 0.5 * NUMBERS[j]->TrendRate + 0.5 * rate;
+            }
+            else {
+                NUMBERS[j]->TrendRate = 0;
+            }
+        }
+
         NUMBERS[j]->PreValue = NUMBERS[j]->Value;
         NUMBERS[j]->PreValueOkay = true;
 
@@ -1190,13 +1215,17 @@ string ClassFlowPostProcessing::getReadoutParam(bool _rawValue, bool _noerror, i
     return NUMBERS[_number]->ReturnValue;
 }
 
-/* Replace unreadable digits ('N') with the digits calculated from the previous value and the readable digits.
-   A counter only counts up, so the smallest candidate that is not below the previous value (minus a small tolerance
-   for reading noise) is used. This also handles a carry into the hidden digit:
-   previous 123.4598, read 12N.0012 -> 124.0012 (copying the digit of the previous value would give 123.0012).
-   With negative rates allowed the candidate closest to the previous value is used.
-   Up to 3 unreadable digits are calculated (1000 candidates), more are copied from the previous value. */
-string ClassFlowPostProcessing::ErsetzteN(string input, double _prevalue, bool _allowNegative, double _tolerance) {
+/* Interpolate unreadable digits ('N') from the readable digits around them, the previous value and the trend.
+   Candidates: every digit 0-9 for each 'N' (up to 3) and, because a digit above an unreadable one is read without
+   its neighbour (e.g. the drum is half way from 1 to 2 while the 'N' digit rolls from 9 to 0), the digit directly
+   above each 'N' also -1/+1. A counter only counts up, so only candidates not below the previous value (minus a small
+   tolerance for reading noise) are used; of these the one closest to the value expected by the trend wins
+   (previous value + rate of the last readings * elapsed time; without a trend that is the previous value).
+   Examples (previous 19.97, trend +0.02 per round):
+     read 2N.99 (tens drum already shows 2) -> 19.99, read N0.03 -> 20.03, read 1N.98 -> 19.98.
+   With negative rates allowed the candidate closest to the expected value is used.
+   More than 3 unreadable digits: the digits of the previous value are copied. */
+string ClassFlowPostProcessing::ErsetzteN(string input, double _prevalue, bool _allowNegative, double _tolerance, double _expected) {
     size_t posPunkt = input.find('.');
     int decimals = (posPunkt == std::string::npos) ? 0 : (int)(input.length() - posPunkt - 1);
 
@@ -1222,77 +1251,124 @@ string ClassFlowPostProcessing::ErsetzteN(string input, double _prevalue, bool _
         return input;
     }
 
+    int len = digits.length();
     double scale = pow(10, decimals);
     long long prev = llround(_prevalue * scale);
     long long tol = llround(_tolerance * scale);
+    long long expected = std::isnan(_expected) ? prev : llround(_expected * scale);
+    if (!_allowNegative && expected < prev) {
+        expected = prev;
+    }
     long long base = std::stoll(digits);
     int n = posN.size();
 
-    std::vector<long long> weight(n);
-    for (int i = 0; i < n; i++) {
-        weight[i] = (long long)llround(pow(10, (double)(digits.length() - 1 - posN[i])));
+    auto weightOf = [len](int pos) { return (long long)llround(pow(10, (double)(len - 1 - pos))); };
+
+    std::string output = input;
+
+    if (n > 3) {
+        // too many unreadable digits: use the digits of the previous value
+        std::string prevDigits = std::to_string(llabs(prev));
+        if ((int)prevDigits.length() < len) {
+            prevDigits.insert(0, len - prevDigits.length(), '0');
+        }
+        size_t offset = prevDigits.length() - len;
+        int i = 0;
+        for (size_t p = 0, d = 0; p < output.length(); p++) {
+            if (output[p] == '.') {
+                continue;
+            }
+            if (i < n && (int)d == posN[i]) {
+                output[p] = prevDigits[offset + posN[i]];
+                i++;
+            }
+            d++;
+        }
+        return output;
     }
 
-    std::vector<int> best(n, 0);
+    // readable digits directly above an 'N' may be off by one
+    std::vector<int> posAbove;
+    for (int i = 0; i < n; i++) {
+        int above = posN[i] - 1;
+        if (above >= 0 && std::find(posN.begin(), posN.end(), above) == posN.end() &&
+                std::find(posAbove.begin(), posAbove.end(), above) == posAbove.end()) {
+            posAbove.push_back(above);
+        }
+    }
+    int m = posAbove.size();
 
-    if (n <= 3) {
-        long long bestValue = 0;
-        bool found = false;
-        int combinations = (int)llround(pow(10, n));
+    int combinationsN = (int)llround(pow(10, n));
+    int combinationsAbove = (int)llround(pow(3, m));
 
-        for (int k = 0; k < combinations; k++) {
-            long long value = base;
-            int rest = k;
-            for (int i = 0; i < n; i++) {
-                value += (rest % 10) * weight[i];
-                rest /= 10;
+    bool found = false;
+    long long bestValue = 0;
+    int bestChanges = 0;
+
+    for (int k = 0; k < combinationsN; k++) {
+        long long valueN = base;
+        int rest = k;
+        for (int i = 0; i < n; i++) {
+            valueN += (rest % 10) * weightOf(posN[i]);
+            rest /= 10;
+        }
+
+        for (int a = 0; a < combinationsAbove; a++) {
+            long long value = valueN;
+            int changes = 0;    // number of readable digits changed by -1/+1
+            int restA = a;
+            for (int i = 0; i < m; i++) {
+                int delta = (restA % 3) - 1;
+                value += delta * weightOf(posAbove[i]);    // carry/borrow is handled by the arithmetic
+                changes += (delta != 0);
+                restA /= 3;
+            }
+            if (value < 0) {
+                continue;
             }
 
+            bool valid = _allowNegative || value >= prev - tol;
+            bool bestValid = found && (_allowNegative || bestValue >= prev - tol);
             bool better;
-            if (_allowNegative) {
-                better = !found || llabs(value - prev) < llabs(bestValue - prev);
+
+            if (!found) {
+                better = true;
             }
-            else if (value >= prev - tol) {
-                better = !found || bestValue < prev - tol || value < bestValue;
+            else if (valid != bestValid) {
+                better = valid;
+            }
+            else if (valid) {
+                // closest to the expected value; on a tie the reading with fewer changed digits
+                long long d = llabs(value - expected), bestD = llabs(bestValue - expected);
+                better = d < bestD || (d == bestD && changes < bestChanges);
             }
             else {
-                // below the previous value: only if there is no candidate above it (then the negative rate check rejects it)
-                better = !found || (bestValue < prev - tol && value > bestValue);
+                // all below the previous value: the highest one (the negative rate check rejects it later)
+                better = value > bestValue || (value == bestValue && changes < bestChanges);
             }
 
             if (better) {
                 bestValue = value;
+                bestChanges = changes;
                 found = true;
-                rest = k;
-                for (int i = 0; i < n; i++) {
-                    best[i] = rest % 10;
-                    rest /= 10;
-                }
             }
         }
     }
-    else {
-        // too many unreadable digits: use the digits of the previous value
-        std::string prevDigits = std::to_string(llabs(prev));
-        if (prevDigits.length() < digits.length()) {
-            prevDigits.insert(0, digits.length() - prevDigits.length(), '0');
-        }
-        size_t offset = prevDigits.length() - digits.length();
-        for (int i = 0; i < n; i++) {
-            best[i] = prevDigits[offset + posN[i]] - '0';
-        }
+
+    // write the chosen value back with the original layout (leading zeros, decimal point)
+    std::string bestDigits = std::to_string(bestValue);
+    if ((int)bestDigits.length() < len) {
+        bestDigits.insert(0, len - bestDigits.length(), '0');
+    }
+    if ((int)bestDigits.length() > len) {
+        return input;   // carry beyond the most significant digit, keep it unreadable
     }
 
-    std::string output = input;
-    int i = 0;
     for (size_t p = 0, d = 0; p < output.length(); p++) {
         if (output[p] == '.') {
             continue;
         }
-        if (i < n && (int)d == posN[i]) {
-            output[p] = '0' + best[i];
-            i++;
-        }
+        output[p] = bestDigits[d];
         d++;
     }
 

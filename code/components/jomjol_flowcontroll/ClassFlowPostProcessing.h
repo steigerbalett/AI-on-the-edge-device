@@ -9,6 +9,7 @@
 #include "ClassFlowDefineTypes.h"
 
 #include <string>
+#include <cmath>
 #include <mutex>
 
 class ClassFlowPostProcessing :
@@ -32,7 +33,7 @@ protected:
     bool LoadPreValue(void);
     string ShiftDecimal(string in, int _decShift);
 
-    string ErsetzteN(string, double _prevalue, bool _allowNegative = false, double _tolerance = 0);
+    string ErsetzteN(string, double _prevalue, bool _allowNegative = false, double _tolerance = 0, double _expected = NAN);
     double checkDigitConsistency(double input, int _decilamshift, bool _isanalog, double _preValue);
 
     bool InitNUMBERS();
