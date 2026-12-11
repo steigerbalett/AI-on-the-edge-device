@@ -60,7 +60,10 @@ bool WebhookPublish(std::vector<NumberPost*>* numbers)
         
         cJSON_AddItemToArray(jsonArray, json);
 
-        if ((*numbers)[i]->ErrorMessage) {
+        // the field ErrorMessage used here before was never set (random value); a reading has an error when the
+        // post-processing reports one
+        const std::string &err = (*numbers)[i]->ErrorMessageText;
+        if (!err.empty() && err != "no error") {
             numbersWithError = true;
         }
     }

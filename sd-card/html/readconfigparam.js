@@ -669,20 +669,6 @@ function isCommented(input) {
     return [isComment, input];
 }    
 
-async function SaveConfigToServer(_domainname) {
-    while (config_split.length > 0 && config_split[config_split.length - 1] === "") {
-        config_split.pop();
-    }
-
-    config_gesamt = config_split.join("\n") + "\n";
-    await FileDeleteOnServer("/config/config.ini", _domainname);
-    return await FileSendContent(config_gesamt, "/config/config.ini", _domainname);
-}
-
-function getConfig() {
-    return config_gesamt;
-}
-
 function getConfigCategory() {
     return category;
 }
@@ -853,26 +839,6 @@ function RenameNUMBER(_alt, _neu){
     return "";
 }
 
-function DeleteNUMBER(_delete){
-    if (NUMBERS.length == 1) {
-        return "One number sequence is mandatory. Therefore this cannot be deleted"
-    }
-     
-    index = -1;
-	 
-    for (i = 0; i < NUMBERS.length; ++i) {
-        if (NUMBERS[i]["name"] == _delete) {
-            index = i;
-        }
-    }
-
-    if (index > -1) {
-        NUMBERS.splice(index, 1);
-    }
-
-    return "";
-}
-
 function CreateNUMBER(_numbernew){
     found = false;
     
@@ -975,15 +941,15 @@ function RenameROI(_number, _type, _alt, _neu){
     return "";
 }
 
-function DeleteNUMBER(_delte) {
+function DeleteNUMBER(_delete) {
     if (NUMBERS.length == 1) {
-        return "The last number cannot be deleted"
+        return "One number sequence is mandatory. Therefore this cannot be deleted"
     }
 	
     index = -1;
     
     for (i = 0; i < NUMBERS.length; ++i) {
-        if (NUMBERS[i]["name"] == _delte) {
+        if (NUMBERS[i]["name"] == _delete) {
             index = i;
         }
     }

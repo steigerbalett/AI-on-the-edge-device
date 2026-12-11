@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Cleanup: duplicate web UI functions removed (`DeleteNUMBER` was defined twice with different checks, `SaveConfigToServer`/`getConfig` in two files), webhook "upload image on error" used a field that was never set (random result), extended consistency check (`checkDigitConsistency`) uses integer math (wrong digits for values with more than ~7 digits), template config.ini used the wrong key `AnalogDigitTransitionStart` and an unused analog `CNNGoodThreshold`
 - Unreadable digits (`N`) are interpolated from the digits before and after them, the previous value and the trend of the last readings; the readable digit above an `N` may be corrected by one (better 9 → 0 transitions)
 - Analog ROIs: new option "Pointer covered / not readable" (7th value `true` in the ROI line). The covered pointer is calculated from the position of the next higher pointer and corrected by the next lower one; a covered first pointer becomes `N` and is calculated from the previous value
 - Setup wizard: no reboot hints after saving single steps (the wizard reboots once at the end), alignment page shows which marker is still missing, time zone as region dropdown on the configuration page (code is filled in, own codes still possible)

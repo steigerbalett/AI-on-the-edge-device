@@ -1376,60 +1376,55 @@ string ClassFlowPostProcessing::ErsetzteN(string input, double _prevalue, bool _
 }
 
 double ClassFlowPostProcessing::checkDigitConsistency(double input, int _decilamshift, bool _isanalog, double _preValue) {
-    int aktdigit, olddigit;
-    int aktdigit_before, olddigit_before;
-    int pot, pot_max;
-    double zw;
-    bool no_nulldurchgang = false;
-
-    pot = _decilamshift;
+    // Integer arithmetic: with double the digits were taken from e.g. 123.4 / 0.1 = 1233.99999 -> wrong digit,
+    // the same problem the interpolation of unreadable digits had.
+    const int D = 6;                                   // fixed decimals for the integer representation
+    const long long SCALE = 1000000LL;                 // 10^D
+    int pot = _decilamshift;
 
     // if there are no analogue values, the last one cannot be evaluated
     if (!_isanalog) {
         pot++;
     }
-	
-    #ifdef SERIAL_DEBUG
-        ESP_LOGD(TAG, "checkDigitConsistency: pot=%d, decimalshift=%d", pot, _decilamshift);
-    #endif
+
     LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "checkDigitConsistency: pot=" + std::to_string(pot) + ", decimalshift=" + std::to_string(_decilamshift));
-	
-    pot_max = ((int) log10(input)) + 1;
-	
+
+    if (input <= 0 || _preValue < 0 || input >= 1e12 || _preValue >= 1e12 || pot - 1 < -D) {
+        return input;   // outside the range this check can handle exactly
+    }
+
+    long long value = llround(input * SCALE);
+    const long long pre = llround(_preValue * SCALE);
+    const int pot_max = ((int) log10(input)) + 1;
+
+    auto pow10ll = [](int e) { long long r = 1; while (e-- > 0) r *= 10; return r; };
+    auto digitAt = [&](long long v, int p) { return (int)((v / pow10ll(p + D)) % 10); };   // digit at 10^p
+
     while (pot <= pot_max) {
-        zw = input / pow(10, pot-1);
-        aktdigit_before = ((int) zw) % 10;
-        zw = _preValue / pow(10, pot-1);
-        olddigit_before = ((int) zw) % 10;
+        const int aktdigit_before = digitAt(value, pot - 1);
+        const int olddigit_before = digitAt(pre, pot - 1);
+        const int aktdigit = digitAt(value, pot);
+        const int olddigit = digitAt(pre, pot);
 
-        zw = input / pow(10, pot);
-        aktdigit = ((int) zw) % 10;
-        zw = _preValue / pow(10, pot);
-        olddigit = ((int) zw) % 10;
-
-        no_nulldurchgang = (olddigit_before <= aktdigit_before);
+        const bool no_nulldurchgang = (olddigit_before <= aktdigit_before);
 
         if (no_nulldurchgang) {
             if (aktdigit != olddigit) {
-                input = input + ((double)(olddigit - aktdigit)) * pow(10, pot);     // New Digit is replaced by old Digit;
+                value += (long long)(olddigit - aktdigit) * pow10ll(pot + D);    // New Digit is replaced by old Digit
             }
         }
         else {
             // despite zero crossing, digit was not incremented --> add 1
             if (aktdigit == olddigit) {
-                input = input + ((double)(1)) * pow(10, pot);   // add 1 at the point
+                value += pow10ll(pot + D);
             }
         }
-			
-        #ifdef SERIAL_DEBUG
-            ESP_LOGD(TAG, "checkDigitConsistency: input=%f", input);
-        #endif
-		LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "checkDigitConsistency: input=" + std::to_string(input));
-			
+
+        LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "checkDigitConsistency: input=" + std::to_string((double)value / SCALE));
         pot++;
     }
 
-    return input;
+    return (double)value / SCALE;
 }
 
 string ClassFlowPostProcessing::getReadoutRate(int _number) {
