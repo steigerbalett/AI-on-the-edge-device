@@ -1,5 +1,7 @@
 #include "CAlignAndCutImage.h"
 #include "CRotateImage.h"
+#include "CompositeTransform.h"
+#include "../stb/stb_image.h"
 #include "ClassLogFile.h"
 
 #include <math.h>
@@ -149,6 +151,130 @@ bool CAlignAndCutImage::Align(RefInfo *_temp1, RefInfo *_temp2)
     rt.TranslateRotate(dx, dy, d_winkel, _temp1->target_x, _temp1->target_y);
     timeTransformUs = esp_timer_get_time() - t2;
     ESP_LOGD(TAG, "Alignment: dx %d - dy %d - rot %f", dx, dy, d_winkel);
+
+    return (isSimilar1 && isSimilar2);
+}
+
+// Render the initially rotated image only where the marker search reads it:
+// the search window of the marker plus the template size, and the "Fast" check position.
+static void renderSearchArea(const uint8_t* raw, uint8_t* out, int w, int h, int ch,
+                             const composite_rot_t &r0, RefInfo *_ref)
+{
+    // read the size from the file header every round: the reference image may have been replaced
+    int tw = 0, th = 0, comp = 0;
+    if (!stbi_info(_ref->image_file.c_str(), &tw, &th, &comp)) {
+        tw = th = 0;
+    }
+    if (tw <= 0 || th <= 0 || _ref->search_x <= 0 || _ref->search_y <= 0) {
+        compositeRenderR0Region(raw, out, w, h, ch, r0, 0, 0, w, h);   // unknown: whole image
+        return;
+    }
+    const int64_t x0 = (int64_t)_ref->target_x - _ref->search_x;
+    const int64_t y0 = (int64_t)_ref->target_y - _ref->search_y;
+    const int64_t x1 = (int64_t)_ref->target_x + _ref->search_x + tw + 1;
+    const int64_t y1 = (int64_t)_ref->target_y + _ref->search_y + th + 1;
+    compositeRenderR0Region(raw, out, w, h, ch, r0,
+                            (int)std::max<int64_t>(x0, 0), (int)std::max<int64_t>(y0, 0),
+                            (int)std::min<int64_t>(x1, w), (int)std::min<int64_t>(y1, h));
+    if (_ref->alignment_algo == 2 && _ref->fastalg_x > -1 && _ref->fastalg_y > -1) {
+        compositeRenderR0Region(raw, out, w, h, ch, r0, _ref->fastalg_x, _ref->fastalg_y,
+                                std::min(_ref->fastalg_x + tw + 1, w), std::min(_ref->fastalg_y + th + 1, h));
+    }
+}
+
+
+bool CAlignAndCutImage::AlignComposite(RefInfo *_temp1, RefInfo *_temp2, float _initialAngle)
+{
+    if (_temp1 == NULL || _temp2 == NULL || rgb_image == NULL ||
+        ImageTMP == NULL || !ImageTMP->ImageOkay() ||
+        ImageTMP->width != width || ImageTMP->height != height ||
+        ImageTMP->channels != channels) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: source image or workspace is unavailable");
+        return false;
+    }
+    size_t imageSize = 0;
+    if (!getCutBufferSize(width, height, channels, &imageSize)) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: invalid source image dimensions");
+        return false;
+    }
+
+    int64_t t0 = esp_timer_get_time();
+    timeSnapshotUs = timeFindUs = timeTransformUs = 0;
+    const composite_rot_t r0 = compositeRotation(_initialAngle, width / 2, height / 2);
+
+    // 1. initially rotated image, only inside the marker search areas (into the workspace)
+    uint8_t* source = RGBImageLock();
+    if (source == NULL) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: unable to lock source image");
+        return false;
+    }
+    uint8_t* work = ImageTMP->RGBImageLock();
+    if (work == NULL) {
+        RGBImageRelease();
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: unable to lock workspace");
+        return false;
+    }
+    renderSearchArea(source, work, width, height, channels, r0, _temp1);
+    renderSearchArea(source, work, width, height, channels, r0, _temp2);
+    ImageTMP->RGBImageRelease();
+    RGBImageRelease();
+
+    int64_t t1 = esp_timer_get_time();
+    timeSnapshotUs = t1 - t0;
+
+    // 2. marker search, exactly as in Align()
+    CFindTemplate* ft = new (std::nothrow) CFindTemplate("align", work, channels, width, height, bpp);
+    if (ft == NULL) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: unable to allocate template matcher");
+        return false;
+    }
+    int r0_x = _temp1->target_x;
+    int r0_y = _temp1->target_y;
+    bool isSimilar1 = ft->FindTemplate(_temp1, true);
+    _temp1->width = ft->tpl_width;
+    _temp1->height = ft->tpl_height;
+
+    int r1_x = _temp2->target_x;
+    int r1_y = _temp2->target_y;
+    bool isSimilar2 = ft->FindTemplate(_temp2, true);
+    _temp2->width = ft->tpl_width;
+    _temp2->height = ft->tpl_height;
+    delete ft;
+
+    int64_t t2 = esp_timer_get_time();
+    timeFindUs = t2 - t1;
+
+    int dx = _temp1->target_x - _temp1->found_x;
+    int dy = _temp1->target_y - _temp1->found_y;
+    r0_x += dx;
+    r0_y += dy;
+    r1_x += dx;
+    r1_y += dy;
+
+    float w_org = atan2((float)(_temp2->found_y - _temp1->found_y), (float)(_temp2->found_x - _temp1->found_x));
+    float w_ist = atan2((float)(r1_y - r0_y), (float)(r1_x - r0_x));
+    float d_winkel = (w_ist - w_org) * 180 / M_PI;
+
+    // 3. initial rotation + translation + alignment rotation in one pass, then back into the source
+    const composite_rot_t ra = compositeRotation(d_winkel, _temp1->target_x, _temp1->target_y);
+    source = RGBImageLock();
+    if (source == NULL) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: unable to lock source image for transform");
+        return false;
+    }
+    work = ImageTMP->RGBImageLock();
+    if (work == NULL) {
+        RGBImageRelease();
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: unable to lock workspace for transform");
+        return false;
+    }
+    compositeRenderFinal(source, work, width, height, channels, r0, ra, dx, dy);
+    std::memcpy(source, work, imageSize);
+    ImageTMP->RGBImageRelease();
+    RGBImageRelease();
+
+    timeTransformUs = esp_timer_get_time() - t2;
+    ESP_LOGD(TAG, "AlignComposite: init %f, dx %d - dy %d - rot %f", _initialAngle, dx, dy, d_winkel);
 
     return (isSimilar1 && isSimilar2);
 }

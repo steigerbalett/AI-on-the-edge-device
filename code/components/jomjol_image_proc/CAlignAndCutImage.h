@@ -18,6 +18,8 @@ class CAlignAndCutImage : public CImageBasis
         CAlignAndCutImage(std::string name, CImageBasis *_org, CImageBasis *_temp);
 
         bool Align(RefInfo *_temp1, RefInfo *_temp2);
+        // Initial rotation (no flip, no anti-aliasing) + marker search + alignment in one image pass
+        bool AlignComposite(RefInfo *_temp1, RefInfo *_temp2, float _initialAngle);
 //        void Align(std::string _template1, int x1, int y1, std::string _template2, int x2, int y2, int deltax = 40, int deltay = 40, std::string imageROI = "");
         void CutAndSave(std::string _template1, int x1, int y1, int dx, int dy);
         CImageBasis* CutAndSave(int x1, int y1, int dx, int dy);

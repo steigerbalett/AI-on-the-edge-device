@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Alignment: initial rotation, marker search and alignment in one pass over the image; the initial rotation is only computed inside the marker search areas for the search, the full snapshot copy is gone (same pixels as before; flip, anti-aliasing and "save all files" keep the separate steps)
 - Alignment: translation and rotation in one pass over the image (before: two full passes with copy back each), "Round timing" shows the alignment steps (initial rotate, snapshot, marker search fast/searched, transform, preview)
 - Skip unchanged ROIs: compare after matching mean and spread of every colour channel (the camera alternated its exposure, every second round looked "changed"), limit 4 instead of 3; analog pointers were never skipped because `isReject` of `ana-cont` ROIs was never reset after a failed round
 - Models: only the newest model of every type is included (`dig-class100-0182-s2_q`, `dig-cont_0900_s3_q`, `dig-class11_2000_s2_q`, `ana-cont_1901_s0_q`), default `dig-class100-0182` (5.1 M instead of 16 M operations per digit, about 3x faster than `dig-cont_0900`) and `ana-cont_1901`. `CNNGoodThreshold` now also works for `dig-class100` (fit from the softmax of the logits, below the threshold the digit becomes `N` and is calculated)

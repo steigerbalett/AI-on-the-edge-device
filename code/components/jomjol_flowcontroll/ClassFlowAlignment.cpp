@@ -392,8 +392,12 @@ bool ClassFlowAlignment::doFlow(string time)
         ImageBasis->RGBImageRelease();
     }
 
+    // Initial rotation, marker search and alignment in one image pass (pixel-identical result).
+    // Flip, anti-aliasing and "save all files" (rot.jpg) keep the separate steps.
+    const bool composite = (References[0].alignment_algo != 3) && !initialflip && !use_antialiasing && !SaveAllFiles;
+
     int64_t stepUs = esp_timer_get_time();
-    if ((initialrotate != 0) || initialflip) {
+    if (!composite && ((initialrotate != 0) || initialflip)) {
         if (use_antialiasing) {
             rt.RotateAntiAliasing(initialrotate);
         }
@@ -412,7 +416,10 @@ bool ClassFlowAlignment::doFlow(string time)
     // no align algo if set to 3 = off //add disable aligment algo |01.2023
     bool searched = false;
     if (References[0].alignment_algo != 3) {
-        if (!AlignAndCutImage->Align(&References[0], &References[1])) {
+        const bool aligned = composite
+            ? AlignAndCutImage->AlignComposite(&References[0], &References[1], initialrotate)
+            : AlignAndCutImage->Align(&References[0], &References[1]);
+        if (!aligned) {
             SaveReferenceAlignmentValues();
             searched = true;
         }
@@ -454,8 +461,9 @@ bool ClassFlowAlignment::doFlow(string time)
     delete ImageTMP;
     ImageTMP = NULL;
 
-    timingDetail = "initial rotate " + std::to_string(initialRotateUs / 1000) +
-                   ", snapshot " + std::to_string(AlignAndCutImage->timeSnapshotUs / 1000) +
+    timingDetail = std::string(composite ? "one pass, " : "") +
+                   "initial rotate " + std::to_string(initialRotateUs / 1000) +
+                   (composite ? ", search areas " : ", snapshot ") + std::to_string(AlignAndCutImage->timeSnapshotUs / 1000) +
                    ", markers " + std::to_string(AlignAndCutImage->timeFindUs / 1000) + (searched ? " (searched)" : " (fast)") +
                    ", transform " + std::to_string(AlignAndCutImage->timeTransformUs / 1000) +
                    ", align total " + std::to_string(alignUs / 1000) +
