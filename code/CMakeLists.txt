@@ -10,8 +10,10 @@ ADD_CUSTOM_COMMAND(
 
 if(EXISTS "${SDKCONFIG}.defaults")
     if(EXISTS "sdkconfig.defaults")
-        set(SDKCONFIG_DEFAULTS "${SDKCONFIG}.defaults;sdkconfig.defaults")
-        message(STATUS "-- Using defaults: ${SDKCONFIG_DEFAULTS} + sdkconfig.defaults")
+        # kconfgen lets later files override earlier ones, so the environment specific file has to
+        # come last to override sdkconfig.defaults (upstream PR #4218)
+        set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;${SDKCONFIG}.defaults")
+        message(STATUS "-- Using defaults: ${SDKCONFIG_DEFAULTS}")
     else()
         set(SDKCONFIG_DEFAULTS "${SDKCONFIG}.defaults")
     endif()

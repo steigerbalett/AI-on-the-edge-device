@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- From upstream PR #4218: WiFi modem sleep off by default (`WIFIPowerSave = true` in wlan.ini re-enables it), OTA update accepts a full path and aborts before touching the web UI if the file is missing or the extraction fails, image processing and TFLite wrapper built with -O2, environment specific sdkconfig defaults now override sdkconfig.defaults
 - Configuration pages: passwords, InfluxDB token and webhook API key are no longer shown in plain text (password fields with "Show" checkbox; the config.ini editor shows `********` and keeps the real values when saving)
 - Fast mode (`[AutoTimer] FastMode`): wait before the picture 0.5 s, alignment transforms only the ROIs, preview only on request ("Load image" on the Overview page, `/preview?request=1`); `Continuous` starts the next round right after the previous one
 - Alignment: initial rotation, marker search and alignment in one pass over the image; the initial rotation is only computed inside the marker search areas for the search, the full snapshot copy is gone (same pixels as before; flip, anti-aliasing and "save all files" keep the separate steps)

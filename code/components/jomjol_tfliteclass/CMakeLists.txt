@@ -4,4 +4,7 @@ idf_component_register(SRCS ${app_sources}
                     INCLUDE_DIRS "."
                     REQUIRES jomjol_image_proc jomjol_logfile jomjol_flowcontroll jomjol_helper)
 
+# Tensor input conversion and model handling run for every ROI of every round (upstream PR #4218)
+target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
+
 

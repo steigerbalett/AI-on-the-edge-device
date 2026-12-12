@@ -70,6 +70,16 @@ void task_do_Update_ZIP(void *pvParameter)
         outHtmlOld = "/sdcard/html_old";
         outbin = "/sdcard/firmware";
 
+        /* Abort before anything is modified if the update file itself is missing (upstream PR #4218).
+         * The task has to reboot either way: CheckUpdate() is waiting for the reboot. */
+        struct stat sb;
+        if (stat(_file_name_update.c_str(), &sb) != 0)
+        {
+            LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Update file does not exist: " + _file_name_update + " -> aborting update, keeping the current Web UI!");
+            doRebootOTA();
+            vTaskDelete(NULL);
+        }
+
         /* Remove the old and tmp html folder in case they still exist */
         removeFolder(outHtmlTmp.c_str(), TAG);
         removeFolder(outHtmlOld.c_str(), TAG);
@@ -78,6 +88,16 @@ void task_do_Update_ZIP(void *pvParameter)
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Extracting ZIP file " + _file_name_update + "...");
         retfirmware = unzip_firmware(_file_name_update, outHtmlTmp + "/", outHtml + "/", outbin + "/", "/sdcard/", initial_setup);
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Files unzipped.");
+
+        /* Abort before the html folder is touched if the extraction failed, a partly extracted
+           web UI must not replace the running one (upstream PR #4218) */
+        if (retfirmware == "ERROR")
+        {
+            LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Extracting the ZIP file failed -> aborting update, keeping the current Web UI!");
+            removeFolder(outHtmlTmp.c_str(), TAG);
+            doRebootOTA();
+            vTaskDelete(NULL);
+        }
 
         /* ZIP file got extracted, replace the old html folder with the new one */
         /* Only swap if the new web UI was extracted, and never end up without an html folder: the rename result
@@ -384,7 +404,12 @@ esp_err_t handler_ota_update(httpd_req_t *req)
 
         if (httpd_query_key_value(_query, "file", _filename, 100) == ESP_OK)
         {
-            fn.append(_filename);
+            // Accept a bare filename (Web UI) and a full path (scripts). A full path used to give
+            // "/sdcard/firmware//sdcard/firmware/x.zip" (upstream PR #4218)
+            if (_filename[0] == '/')
+                fn = std::string(_filename);
+            else
+                fn.append(_filename);
             ESP_LOGD(TAG, "File: %s", fn.c_str());
         }
         if (httpd_query_key_value(_query, "delete", _filename, 100) == ESP_OK)
