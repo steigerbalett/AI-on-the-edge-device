@@ -5,6 +5,8 @@
 
 #include "CImageBasis.h"
 #include "CFindTemplate.h"
+#include "CompositeTransform.h"
+#include <vector>
 
 
 class CAlignAndCutImage : public CImageBasis
@@ -19,7 +21,9 @@ class CAlignAndCutImage : public CImageBasis
 
         bool Align(RefInfo *_temp1, RefInfo *_temp2);
         // Initial rotation (no flip, no anti-aliasing) + marker search + alignment in one image pass
-        bool AlignComposite(RefInfo *_temp1, RefInfo *_temp2, float _initialAngle);
+        // _onlyRects (fast mode): transform only these areas (the ROIs), the rest of the image stays unaligned
+        bool AlignComposite(RefInfo *_temp1, RefInfo *_temp2, float _initialAngle,
+                            const std::vector<composite_rect_t> *_onlyRects = NULL);
 //        void Align(std::string _template1, int x1, int y1, std::string _template2, int x2, int y2, int deltax = 40, int deltay = 40, std::string imageROI = "");
         void CutAndSave(std::string _template1, int x1, int y1, int dx, int dy);
         CImageBasis* CutAndSave(int x1, int y1, int dx, int dy);

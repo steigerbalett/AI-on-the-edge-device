@@ -11,3 +11,5 @@ If the flow gets started by a MQTT message or the REST API call, the interval au
 
 !!! Note
     If you want the flow to be disabled, set an interval which is high enough (eg. 1440 = 24h).
+
+With [`FastMode`](FastMode.md) and [`Continuous`](Continuous.md) enabled, the interval is ignored and the rounds run back to back.

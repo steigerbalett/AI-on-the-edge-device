@@ -1592,6 +1592,32 @@
             <td>$TOOLTIP_AutoTimer_Interval</td>
         </tr>
 
+        <tr>
+            <td class="indent1">
+                <label><class id="AutoTimer_FastMode_text" style="color:black;">Fast Mode</class></label>
+            </td>
+            <td>
+                <select id="AutoTimer_FastMode_value1">
+                    <option value="true">enabled (true)</option>
+                    <option value="false" selected>disabled (false)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_AutoTimer_FastMode</td>
+        </tr>
+
+        <tr>
+            <td class="indent1">
+                <label><class id="AutoTimer_Continuous_text" style="color:black;">Continuous</class></label>
+            </td>
+            <td>
+                <select id="AutoTimer_Continuous_value1">
+                    <option value="true">enabled (true)</option>
+                    <option value="false" selected>disabled (false)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_AutoTimer_Continuous</td>
+        </tr>
+
         <!------------- Data Logging ------------------>
         <tr style="border-bottom: 2px solid lightgray;">
             <td colspan="3" style="padding-left: 0px; padding-bottom: 3px;"><h4>Data Logging</h4></td>
@@ -2029,6 +2055,8 @@ async function UpdateInput() {
 
     //WriteParameter(param, category, "AutoTimer", "AutoStart", false);	
     WriteParameter(param, category, "AutoTimer", "Interval", false);
+    WriteParameter(param, category, "AutoTimer", "FastMode", false);
+    WriteParameter(param, category, "AutoTimer", "Continuous", false);
 
     WriteParameter(param, category, "DataLogging", "DataLogActive", false);	
     WriteParameter(param, category, "DataLogging", "DataFilesRetention", false);	
@@ -2213,6 +2241,8 @@ function ReadParameterAll() {
 
     //ReadParameter(param, "AutoTimer", "AutoStart", false);
     ReadParameter(param, "AutoTimer", "Interval", false);
+    ReadParameter(param, "AutoTimer", "FastMode", false);
+    ReadParameter(param, "AutoTimer", "Continuous", false);
     
     ReadParameter(param, "DataLogging", "DataLogActive", false);
     ReadParameter(param, "DataLogging", "DataFilesRetention", false);

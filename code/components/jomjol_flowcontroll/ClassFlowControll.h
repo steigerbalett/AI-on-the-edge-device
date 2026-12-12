@@ -66,6 +66,7 @@ public:
 	string TranslateAktstatus(std::string _input);
 
 	#ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
+	void GetROIRects(std::vector<composite_rect_t> &_rects, int _margin);   // all digit + analog ROIs
 	void DigitDrawROI(CImageBasis *_zw);
 	void AnalogDrawROI(CImageBasis *_zw);
 	#endif

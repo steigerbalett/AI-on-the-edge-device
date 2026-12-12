@@ -54,6 +54,9 @@ public:
     static void NotePreviewRequest(void);
     static bool PreviewWanted(void);
     static bool previewNeededByUpload;
+    // Fast mode: one preview on explicit request (GUI button, /preview?request=1)
+    static void RequestPreviewOnce(void);
+    static std::string PreviewStateJson(void);
 #endif
 
     ClassFlowAlignment(std::vector<ClassFlow *> *lfc);

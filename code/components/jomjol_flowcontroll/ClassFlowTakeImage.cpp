@@ -6,6 +6,7 @@
 #include <regex>
 
 #include "ClassFlowTakeImage.h"
+#include "FlowFastMode.h"
 #include <new>
 #include "Helper.h"
 #include "ClassLogFile.h"
@@ -565,6 +566,9 @@ bool ClassFlowTakeImage::doFlow(string zwtime)
 
     const CameraSettings &activeSettings = static_cast<const CameraSettings &>(CCstatus);
     int flash_duration = static_cast<int>(activeSettings.WaitBeforePicture * 1000);
+    if (g_flowFastMode) {
+        flash_duration = FASTMODE_WAIT_BEFORE_PICTURE_MS;
+    }
 
 #ifdef DEBUG_DETAIL_ON
     LogFile.WriteHeapInfo("ClassFlowTakeImage::doFlow - Before takePictureWithFlash");

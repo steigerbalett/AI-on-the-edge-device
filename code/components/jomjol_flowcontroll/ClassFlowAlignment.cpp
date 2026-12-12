@@ -2,6 +2,7 @@
 #include "ClassFlowTakeImage.h"
 #include "ClassFlow.h"
 #include "MainFlowControl.h"
+#include "FlowFastMode.h"
 
 #include "CRotateImage.h"
 #include "esp_log.h"
@@ -100,10 +101,29 @@ void ClassFlowAlignment::NotePreviewRequest(void)
     lastPreviewRequestUs = esp_timer_get_time();
 }
 
+static volatile bool previewOnceRequested = false;   // fast mode: GUI asked for one preview
+static volatile int previewSerial = 0;              // counts the previews made on request
+
+void ClassFlowAlignment::RequestPreviewOnce(void)
+{
+    previewOnceRequested = true;
+}
+
+std::string ClassFlowAlignment::PreviewStateJson(void)
+{
+    return std::string("{\"fastmode\":") + (g_flowFastMode ? "true" : "false") +
+           ",\"continuous\":" + ((g_flowFastMode && g_flowContinuous) ? "true" : "false") +
+           ",\"pending\":" + (previewOnceRequested ? "true" : "false") +
+           ",\"serial\":" + std::to_string(previewSerial) + "}";
+}
+
 bool ClassFlowAlignment::PreviewWanted(void)
 {
     if (previewNeededByUpload) {
         return true;
+    }
+    if (g_flowFastMode) {
+        return previewOnceRequested;
     }
     int64_t last = lastPreviewRequestUs;
     return last != 0 && (esp_timer_get_time() - last) < ALGROI_PREVIEW_IDLE_US;
@@ -304,6 +324,7 @@ bool ClassFlowAlignment::doFlow(string time)
 {
     const int64_t flowStartUs = esp_timer_get_time();
     int64_t initialRotateUs = 0, alignUs = 0, previewUs = 0;
+    bool partialTransform = false;
     timingDetail = "";
     if (ImageBasis == NULL || !ImageBasis->ImageOkay()) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Alignment has no valid source image");
@@ -315,7 +336,8 @@ bool ClassFlowAlignment::doFlow(string time)
     // The old preview is dropped, so a browser opened later gets "at work" until the next round
     // instead of an outdated picture.
     const bool previewWanted = PreviewWanted();
-    if (!previewWanted && AlgROIMutex != NULL && xSemaphoreTake(AlgROIMutex, portMAX_DELAY) == pdTRUE) {
+    // Fast mode keeps the last requested preview, the GUI fetches it on its own
+    if (!previewWanted && !g_flowFastMode && AlgROIMutex != NULL && xSemaphoreTake(AlgROIMutex, portMAX_DELAY) == pdTRUE) {
         if (AlgROI != NULL) {
             AlgROI->size = 0;
         }
@@ -324,13 +346,14 @@ bool ClassFlowAlignment::doFlow(string time)
 
     // Encode into a private temporary buffer, then publish the complete JPEG.
     // HTTP readers never observe a buffer while the encoder is modifying it.
-    ImageData *initialPreview = previewWanted ? ImageBasis->writeToMemoryAsJPG(90) : NULL;
+    // fast mode: only the aligned preview, not the intermediate one
+    ImageData *initialPreview = (previewWanted && !g_flowFastMode) ? ImageBasis->writeToMemoryAsJPG(90) : NULL;
     if (initialPreview != NULL) {
         if (!PublishAlgROI(initialPreview)) {
             LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to publish initial ROI preview");
         }
         delete initialPreview;
-    } else if (previewWanted) {
+    } else if (previewWanted && !g_flowFastMode) {
         LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to create initial ROI preview");
         LogFile.WriteHeapInfo("ClassFlowAlignment-doFlow");
     }
@@ -416,8 +439,19 @@ bool ClassFlowAlignment::doFlow(string time)
     // no align algo if set to 3 = off //add disable aligment algo |01.2023
     bool searched = false;
     if (References[0].alignment_algo != 3) {
+        // Fast mode without preview: only the ROIs are needed from the aligned image
+        std::vector<composite_rect_t> roiRects;
+        bool onlyROIs = false;
+#ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
+        onlyROIs = composite && g_flowFastMode && !previewWanted;
+#endif
+        if (onlyROIs) {
+            flowctrl.GetROIRects(roiRects, 2);
+            onlyROIs = !roiRects.empty();
+        }
+        partialTransform = onlyROIs;
         const bool aligned = composite
-            ? AlignAndCutImage->AlignComposite(&References[0], &References[1], initialrotate)
+            ? AlignAndCutImage->AlignComposite(&References[0], &References[1], initialrotate, onlyROIs ? &roiRects : NULL)
             : AlignAndCutImage->Align(&References[0], &References[1]);
         if (!aligned) {
             SaveReferenceAlignmentValues();
@@ -443,6 +477,10 @@ bool ClassFlowAlignment::doFlow(string time)
             if (!PublishAlgROI(alignedPreview)) {
                 LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to publish aligned ROI preview");
             }
+            else if (g_flowFastMode && previewOnceRequested) {
+                previewOnceRequested = false;
+                previewSerial = previewSerial + 1;
+            }
             delete alignedPreview;
         } else {
             LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Unable to create aligned ROI preview");
@@ -461,7 +499,8 @@ bool ClassFlowAlignment::doFlow(string time)
     delete ImageTMP;
     ImageTMP = NULL;
 
-    timingDetail = std::string(composite ? "one pass, " : "") +
+    timingDetail = std::string(g_flowFastMode ? "fast mode, " : "") +
+                   (composite ? (partialTransform ? "one pass ROIs only, " : "one pass, ") : "") +
                    "initial rotate " + std::to_string(initialRotateUs / 1000) +
                    (composite ? ", search areas " : ", snapshot ") + std::to_string(AlignAndCutImage->timeSnapshotUs / 1000) +
                    ", markers " + std::to_string(AlignAndCutImage->timeFindUs / 1000) + (searched ? " (searched)" : " (fast)") +

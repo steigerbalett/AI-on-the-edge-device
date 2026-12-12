@@ -73,6 +73,10 @@
 		<tr>
 			<th class="th">Value</th>
 			<td class="tg-1" rowspan="13">
+				<div id="fastpreview" style="display:none; padding-left: 5px; padding-bottom: 5px;">
+					<button id="fastpreviewbutton" onclick="RequestFastPreview()">Load image</button>
+					<span id="fastpreviewstate" style="padding-left: 10px;"></span>
+				</div>
 				<img style="padding-left: 5px; padding-top: 0px; max-width:100%; width:100%; height:auto;" id="img" src="">
 			</td>
 		</tr>	 
@@ -142,10 +146,93 @@
 			return i;
 		}
 
+		var fastMode = null;           // null = not yet known
+		var fastPreviewSerial = -1;
+		var fastPreviewTimer = null;
+		var fastPreviewStart = 0;
+
 		$(document).ready(function() {
 			LoadData();
-			LoadROIImage();
+			CheckFastMode();
 		});
+
+		// Fast mode: no automatic image (it would cost time in every round), only on button press
+		function CheckFastMode() {
+			var xhttp = new XMLHttpRequest();
+			xhttp.onreadystatechange = function() {
+				if (this.readyState != 4) return;
+				var state = null;
+				if (this.status == 200) {
+					try { state = JSON.parse(this.responseText); } catch (e) { state = null; }
+				}
+				fastMode = (state != null && state.fastmode === true);
+				if (fastMode) {
+					fastPreviewSerial = state.serial;
+					var text = "Fast mode" + (state.continuous ? " (continuous)" : "") + ": the image is only made on request.";
+					$('#fastpreviewstate').html(text);
+					document.getElementById("fastpreview").style.display = "";
+					document.getElementById("img").style.display = "none";
+				}
+				else {
+					document.getElementById("fastpreview").style.display = "none";
+					document.getElementById("img").style.display = "";
+					LoadROIImage();
+				}
+			};
+			xhttp.open("GET", getDomainname() + '/preview', true);
+			xhttp.send();
+		}
+
+		function RequestFastPreview() {
+			document.getElementById("fastpreviewbutton").disabled = true;
+			$('#fastpreviewstate').html("Waiting for the next round ...");
+			fastPreviewStart = Date.now();
+			var xhttp = new XMLHttpRequest();
+			xhttp.onreadystatechange = function() {
+				if (this.readyState != 4) return;
+				if (this.status == 200) {
+					try { fastPreviewSerial = JSON.parse(this.responseText).serial; } catch (e) {}
+					PollFastPreview();
+				}
+				else {
+					$('#fastpreviewstate').html("Request failed.");
+					document.getElementById("fastpreviewbutton").disabled = false;
+				}
+			};
+			xhttp.open("GET", getDomainname() + '/preview?request=1', true);
+			xhttp.send();
+		}
+
+		function PollFastPreview() {
+			clearTimeout(fastPreviewTimer);
+			fastPreviewTimer = setTimeout(function() {
+				var xhttp = new XMLHttpRequest();
+				xhttp.onreadystatechange = function() {
+					if (this.readyState != 4) return;
+					var state = null;
+					if (this.status == 200) {
+						try { state = JSON.parse(this.responseText); } catch (e) { state = null; }
+					}
+					if (state != null && !state.pending && state.serial != fastPreviewSerial) {
+						fastPreviewSerial = state.serial;
+						document.getElementById("img").style.display = "";
+						LoadROIImage();
+						var d = new Date();
+						$('#fastpreviewstate').html("Image from " + addZero(d.getHours()) + ":" + addZero(d.getMinutes()) + ":" + addZero(d.getSeconds()));
+						document.getElementById("fastpreviewbutton").disabled = false;
+					}
+					else if (Date.now() - fastPreviewStart > 120000) {
+						$('#fastpreviewstate').html("No image after 2 minutes. Is the flow running?");
+						document.getElementById("fastpreviewbutton").disabled = false;
+					}
+					else {
+						PollFastPreview();
+					}
+				};
+				xhttp.open("GET", getDomainname() + '/preview', true);
+				xhttp.send();
+			}, 1000);
+		}
 
 		function LoadData(){
 			loadValue("value", "value", "border-collapse: collapse; width: 100%");
@@ -173,7 +260,9 @@
 		function Refresh() {
 			setTimeout (function() {
 				LoadData();
-				LoadROIImage();
+				if (fastMode === false) {
+					LoadROIImage();
+				}
 				Refresh();
 			}, 300000);
 		}

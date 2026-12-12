@@ -1,4 +1,5 @@
 #include "ClassFlowControll.h"
+#include "FlowFastMode.h"
 #include "esp_timer.h"
 #include "SystemWatchdog.h"
 
@@ -31,6 +32,9 @@ extern "C" {
 #include "MainFlowControl.h"
 #include "basic_auth.h"
 #include "../../include/defines.h"
+
+volatile bool g_flowFastMode = false;
+volatile bool g_flowContinuous = false;
 
 static const char* TAG = "FLOWCTRL";
 
@@ -178,6 +182,16 @@ t_CNNType ClassFlowControll::GetTypeAnalog()
     return t_CNNType::None;
 }
 
+void ClassFlowControll::GetROIRects(std::vector<composite_rect_t> &_rects, int _margin)
+{
+    if (flowdigit) {
+        flowdigit->AppendROIRects(_rects, _margin);
+    }
+    if (flowanalog) {
+        flowanalog->AppendROIRects(_rects, _margin);
+    }
+}
+
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
 void ClassFlowControll::DigitDrawROI(CImageBasis *_zw)
 {
@@ -232,6 +246,8 @@ void ClassFlowControll::SetInitialParameter(void)
     AutoStart = true;
     SetupModeActive = false;
     AutoInterval = 0.5;
+    g_flowFastMode = false;
+    g_flowContinuous = false;
     flowdigit = NULL;
     flowanalog = NULL;
     flowpostprocessing = NULL;
@@ -622,6 +638,14 @@ bool ClassFlowControll::ReadParameter(FILE* pfile, string& aktparamgraph)
             }
         }
 
+        if ((toUpper(splitted[0]) == "FASTMODE") && (splitted.size() > 1)) {
+            g_flowFastMode = alphanumericToBoolean(splitted[1]);
+        }
+
+        if ((toUpper(splitted[0]) == "CONTINUOUS") && (splitted.size() > 1)) {
+            g_flowContinuous = alphanumericToBoolean(splitted[1]);
+        }
+
         if ((toUpper(splitted[0]) == "DATALOGACTIVE") && (splitted.size() > 1)) {
             LogFile.SetDataLogToSD(alphanumericToBoolean(splitted[1]));
         }
@@ -759,7 +783,9 @@ esp_err_t ClassFlowControll::GetJPGStream(std::string _fn, httpd_req_t *req)
     else if (_fn == "alg_roi.jpg") {
         std::string status = getActStatus(); // copy: the flow task changes it while this handler runs
         #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG      // no CImageBasis needed to create alg_roi.jpg (ca. 790kB less RAM)
-            ClassFlowAlignment::NotePreviewRequest();   // keeps the preview being made for the next minutes
+            if (!g_flowFastMode) {
+                ClassFlowAlignment::NotePreviewRequest();   // keeps the preview being made for the next minutes
+            }   // fast mode: only an explicit /preview?request=1 makes a new preview
             if (status.find("Initialization (delayed)") != -1) {
                 std::string filename = "/sdcard/html/Flowstate_initialization_delayed.jpg";
                 result = send_file(req, filename);

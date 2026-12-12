@@ -704,6 +704,17 @@ bool ClassFlowCNNGeneral::doAlignAndCut(string time) {
     return true;
 } 
 
+void ClassFlowCNNGeneral::AppendROIRects(std::vector<composite_rect_t> &_rects, int _margin)
+{
+    for (int _ana = 0; _ana < (int)GENERAL.size(); ++_ana) {
+        for (int i = 0; i < (int)GENERAL[_ana]->ROI.size(); ++i) {
+            const roi *r = GENERAL[_ana]->ROI[i];
+            _rects.push_back({r->posx - _margin, r->posy - _margin,
+                              r->posx + r->deltax + _margin, r->posy + r->deltay + _margin});
+        }
+    }
+}
+
 void ClassFlowCNNGeneral::DrawROI(CImageBasis *_zw) {
     if (_zw == NULL || !_zw->ImageOkay()) return;
     { 

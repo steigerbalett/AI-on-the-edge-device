@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Fast mode (`[AutoTimer] FastMode`): wait before the picture 0.5 s, alignment transforms only the ROIs, preview only on request ("Load image" on the Overview page, `/preview?request=1`); `Continuous` starts the next round right after the previous one
 - Alignment: initial rotation, marker search and alignment in one pass over the image; the initial rotation is only computed inside the marker search areas for the search, the full snapshot copy is gone (same pixels as before; flip, anti-aliasing and "save all files" keep the separate steps)
 - Alignment: translation and rotation in one pass over the image (before: two full passes with copy back each), "Round timing" shows the alignment steps (initial rotate, snapshot, marker search fast/searched, transform, preview)
 - Skip unchanged ROIs: compare after matching mean and spread of every colour channel (the camera alternated its exposure, every second round looked "changed"), limit 4 instead of 3; analog pointers were never skipped because `isReject` of `ana-cont` ROIs was never reset after a failed round

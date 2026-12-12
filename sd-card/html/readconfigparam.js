@@ -247,6 +247,8 @@ function ParseConfig() {
     param[catname] = new Object();
     //ParamAddValue(param, catname, "AutoStart");
     ParamAddValue(param, catname, "Interval");     
+    ParamAddValue(param, catname, "FastMode", 1, false, "false");
+    ParamAddValue(param, catname, "Continuous", 1, false, "false");
 
     var catname = "DataLogging";
     category[catname] = new Object();

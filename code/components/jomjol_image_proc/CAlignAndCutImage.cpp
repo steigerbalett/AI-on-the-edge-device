@@ -1,6 +1,5 @@
 #include "CAlignAndCutImage.h"
 #include "CRotateImage.h"
-#include "CompositeTransform.h"
 #include "../stb/stb_image.h"
 #include "ClassLogFile.h"
 
@@ -183,7 +182,8 @@ static void renderSearchArea(const uint8_t* raw, uint8_t* out, int w, int h, int
 }
 
 
-bool CAlignAndCutImage::AlignComposite(RefInfo *_temp1, RefInfo *_temp2, float _initialAngle)
+bool CAlignAndCutImage::AlignComposite(RefInfo *_temp1, RefInfo *_temp2, float _initialAngle,
+                                       const std::vector<composite_rect_t> *_onlyRects)
 {
     if (_temp1 == NULL || _temp2 == NULL || rgb_image == NULL ||
         ImageTMP == NULL || !ImageTMP->ImageOkay() ||
@@ -268,8 +268,26 @@ bool CAlignAndCutImage::AlignComposite(RefInfo *_temp1, RefInfo *_temp2, float _
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "AlignComposite: unable to lock workspace for transform");
         return false;
     }
-    compositeRenderFinal(source, work, width, height, channels, r0, ra, dx, dy);
-    std::memcpy(source, work, imageSize);
+    if (_onlyRects == NULL) {
+        compositeRenderFinal(source, work, width, height, channels, r0, ra, dx, dy);
+        std::memcpy(source, work, imageSize);
+    }
+    else {
+        // all areas are read from the unchanged source first, then copied back
+        for (const composite_rect_t &r : *_onlyRects) {
+            compositeRenderFinalRegion(source, work, width, height, channels, r0, ra, dx, dy, r.x0, r.y0, r.x1, r.y1);
+        }
+        for (const composite_rect_t &r : *_onlyRects) {
+            const int x0 = std::max(r.x0, 0), x1 = std::min(r.x1, width);
+            const int y0 = std::max(r.y0, 0), y1 = std::min(r.y1, height);
+            if (x1 <= x0) continue;
+            const size_t rowBytes = static_cast<size_t>(x1 - x0) * channels;
+            for (int y = y0; y < y1; ++y) {
+                const size_t offset = (static_cast<size_t>(y) * width + x0) * channels;
+                std::memcpy(source + offset, work + offset, rowBytes);
+            }
+        }
+    }
     ImageTMP->RGBImageRelease();
     RGBImageRelease();
 

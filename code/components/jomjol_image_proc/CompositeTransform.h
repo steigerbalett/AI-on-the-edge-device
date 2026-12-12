@@ -92,12 +92,22 @@ static inline void compositeRenderR0Region(const uint8_t *raw, uint8_t *out, int
             compositeR0Pixel(raw, w, h, ch, r0, x, y, out + ch * (y * w + x));
 }
 
-// Final image: Rotate(alignment) of Translate(dx, dy) of R0, all read from the raw image
-static inline void compositeRenderFinal(const uint8_t *raw, uint8_t *out, int w, int h, int ch,
-                                        const composite_rot_t &r0, const composite_rot_t &ra, int dx, int dy)
+struct composite_rect_t
 {
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x)
+    int x0, y0, x1, y1;     // [x0, x1) x [y0, y1)
+};
+
+// Final image inside [x0, x1) x [y0, y1): Rotate(alignment) of Translate(dx, dy) of R0, read from the raw image
+static inline void compositeRenderFinalRegion(const uint8_t *raw, uint8_t *out, int w, int h, int ch,
+                                              const composite_rot_t &r0, const composite_rot_t &ra, int dx, int dy,
+                                              int x0, int y0, int x1, int y1)
+{
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > w) x1 = w;
+    if (y1 > h) y1 = h;
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x)
         {
             uint8_t *p_target = out + ch * (y * w + x);
             int xt, yt;
@@ -118,6 +128,13 @@ static inline void compositeRenderFinal(const uint8_t *raw, uint8_t *out, int w,
             }
             compositeR0Pixel(raw, w, h, ch, r0, xr, yr, p_target);
         }
+}
+
+// Whole final image
+static inline void compositeRenderFinal(const uint8_t *raw, uint8_t *out, int w, int h, int ch,
+                                        const composite_rot_t &r0, const composite_rot_t &ra, int dx, int dy)
+{
+    compositeRenderFinalRegion(raw, out, w, h, ch, r0, ra, dx, dy, 0, 0, w, h);
 }
 
 #endif // COMPOSITETRANSFORM_H

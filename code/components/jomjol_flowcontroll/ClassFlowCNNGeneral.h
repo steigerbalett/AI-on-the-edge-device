@@ -64,6 +64,7 @@ public:
     string getReadoutRawString(int _analog);  
 
     void DrawROI(CImageBasis *_zw); 
+    void AppendROIRects(std::vector<composite_rect_t> &_rects, int _margin);
 
    	std::vector<HTMLInfo*> GetHTMLInfo();   
 

@@ -1,4 +1,5 @@
 #include "MainFlowControl.h"
+#include "FlowFastMode.h"
 #include <new>
 
 #include <string>
@@ -1738,7 +1739,11 @@ void task_autodoFlow(void *pvParameter)
     if (autostartIsEnabled)
     {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Starting Flow...");
-        SystemWatchdogSetFlowInterval(auto_interval);
+        if (g_flowFastMode) {
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, std::string("Fast mode active") +
+                                (g_flowContinuous ? ": continuous rounds, Interval is ignored" : ""));
+        }
+        SystemWatchdogSetFlowInterval(auto_interval);   // hang detection keeps using the configured interval
     }
     else
     {
@@ -1832,7 +1837,12 @@ void task_autodoFlow(void *pvParameter)
             continue; // Finish the current round, then enter the paused state at the top of the loop.
         }
 
-        if (auto_interval > fr_delta_ms)
+        if (g_flowFastMode && g_flowContinuous)
+        {
+            // Continuous: next picture right away, only give the web server and MQTT a moment
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        else if (auto_interval > fr_delta_ms)
         {
             const TickType_t xDelay = (auto_interval - fr_delta_ms) / portTICK_PERIOD_MS;
             ESP_LOGD(TAG, "Autoflow: sleep for: %ldms", (long)xDelay);
@@ -1875,6 +1885,27 @@ void InitializeFlowTask(void)
     ESP_LOGD(TAG, "getESPHeapInfo: %s", getESPHeapInfo().c_str());
 }
 
+// Fast mode preview: GET /preview -> state as JSON, /preview?request=1 -> make one preview in the next round
+esp_err_t handler_preview(httpd_req_t *req)
+{
+#ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
+    char query[32] = "";
+    char value[8] = "";
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+        httpd_query_key_value(query, "request", value, sizeof(value)) == ESP_OK && value[0] == '1')
+    {
+        ClassFlowAlignment::RequestPreviewOnce();
+    }
+    std::string json = ClassFlowAlignment::PreviewStateJson();
+#else
+    std::string json = "{\"fastmode\":false,\"continuous\":false,\"pending\":false,\"serial\":0}";
+#endif
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    return httpd_resp_send(req, json.c_str(), json.length());
+}
+
 void register_server_main_flow_task_uri(httpd_handle_t server)
 {
     ESP_LOGI(TAG, "server_main_flow_task - Registering URI handlers");
@@ -1889,6 +1920,11 @@ void register_server_main_flow_task_uri(httpd_handle_t server)
 
     camuri.uri = "/setPreValue";
     camuri.handler = APPLY_BASIC_AUTH_FILTER(handler_prevalue);
+    camuri.user_ctx = NULL;
+    httpd_register_uri_handler(server, &camuri);
+
+    camuri.uri = "/preview";
+    camuri.handler = APPLY_BASIC_AUTH_FILTER(handler_preview);
     camuri.user_ctx = NULL;
     httpd_register_uri_handler(server, &camuri);
 
