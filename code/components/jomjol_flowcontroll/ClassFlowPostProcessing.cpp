@@ -965,6 +965,7 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
             ESP_LOGD(TAG, "After digit->getReadout: ReturnRaw %s", NUMBERS[j]->ReturnRawValue.c_str());
         #endif
 	    
+        string rawBeforeShift = NUMBERS[j]->ReturnRawValue;
         NUMBERS[j]->ReturnRawValue = ShiftDecimal(NUMBERS[j]->ReturnRawValue, NUMBERS[j]->DecimalShift);
 
         #ifdef SERIAL_DEBUG
@@ -1044,6 +1045,18 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
             ESP_LOGD(TAG, "After checkDigitIncreaseConsistency: Value %f", NUMBERS[j]->Value);
         #endif
 
+        // Transition correction: a pointer or digit standing at a boundary is sometimes read one too low or too high
+        // (e.g. 550.70 instead of 550.80 just after the lower pointer passed 0). Before the reading is rejected as
+        // "Neg. Rate" or "Rate too high", positions near a boundary are tried with -1/+1 (with carry).
+        if (PreValueUse && NUMBERS[j]->PreValueOkay) {
+            double minutesSincePre = LastPreValueTimeDifference / 60;
+            double expected = NUMBERS[j]->PreValue;
+            if (minutesSincePre > 0 && minutesSincePre <= 60) {
+                expected += NUMBERS[j]->TrendRate * minutesSincePre;
+            }
+            CorrectTransition(j, rawBeforeShift, minutesSincePre, expected);
+        }
+
         if (PreValueUse && NUMBERS[j]->PreValueOkay) {
             if ((NUMBERS[j]->Nachkomma > 0) && (NUMBERS[j]->ChangeRateThreshold > 0)) {
                 double _difference1 = (NUMBERS[j]->PreValue - (NUMBERS[j]->ChangeRateThreshold / pow(10, NUMBERS[j]->Nachkomma)));
@@ -1071,7 +1084,8 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                     NUMBERS[j]->ReturnValue = "";
                     NUMBERS[j]->timeStampLastValue = imagetime;
 
-                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText;
+                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
+                                 ", ROIs: " + RoiFloatsText(j);
                     LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
                     WriteDataLog(j);
                     continue;
@@ -1108,7 +1122,8 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                     NUMBERS[j]->ReturnRateValue = "";
                     NUMBERS[j]->timeStampLastValue = imagetime;
 
-                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText;
+                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
+                                 ", ROIs: " + RoiFloatsText(j);
                     LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
                     WriteDataLog(j);
                     continue;
@@ -1242,6 +1257,149 @@ string ClassFlowPostProcessing::getReadoutParam(bool _rawValue, bool _noerror, i
     }
 	
     return NUMBERS[_number]->ReturnValue;
+}
+
+/* Float results of the ROIs of a number in the order of the raw value (digits, then pointers).
+   -1 = not readable. */
+std::vector<float> ClassFlowPostProcessing::RoiFloats(int _number) {
+    std::vector<float> result;
+    if (NUMBERS[_number]->digit_roi) {
+        for (roi *r : NUMBERS[_number]->digit_roi->ROI) {
+            result.push_back(r->result_float);
+        }
+    }
+    if (NUMBERS[_number]->analog_roi) {
+        for (roi *r : NUMBERS[_number]->analog_roi->ROI) {
+            result.push_back(r->result_float);
+        }
+    }
+    return result;
+}
+
+string ClassFlowPostProcessing::RoiFloatsText(int _number) {
+    string text;
+    auto add = [&text](general *g, const char *label) {
+        if (!g) {
+            return;
+        }
+        text += (text.empty() ? "" : " | ") + string(label);
+        for (roi *r : g->ROI) {
+            char buf[40];
+            if (r->result_float < 0) {
+                snprintf(buf, sizeof(buf), " %.20s=N", r->name.c_str());
+            }
+            else {
+                snprintf(buf, sizeof(buf), " %.20s=%.2f", r->name.c_str(), r->result_float);
+            }
+            text += buf;
+        }
+    };
+    add(NUMBERS[_number]->digit_roi, "digits");
+    add(NUMBERS[_number]->analog_roi, "pointers");
+    return text;
+}
+
+/* Would the value pass the negative rate and maximum rate checks of doFlow? */
+bool ClassFlowPostProcessing::PlausibleValue(int _number, double _value, double _minutes, string *_reason) {
+    NumberPost *n = NUMBERS[_number];
+    double unit = pow(10, -n->Nachkomma);
+    double threshold = (n->Nachkomma > 0 && n->ChangeRateThreshold > 0) ? n->ChangeRateThreshold * unit : 0;
+
+    if (!n->AllowNegativeRates && _value < n->PreValue - threshold - unit / 10) {
+        if (_reason) {
+            *_reason = "Neg. Rate";
+        }
+        return false;
+    }
+    if (n->useMaxRateValue && fabs(_value - n->PreValue) > threshold + unit / 10) {
+        double rate = (n->MaxRateType == RateChange) ? (_value - n->PreValue) / _minutes : (_value - n->PreValue);
+        if (fabs(rate) > fabs(n->MaxRateValue)) {
+            if (_reason) {
+                *_reason = "Rate too high";
+            }
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Transition correction (see doFlow). Only positions whose ROI stands near a digit boundary (fraction <= 0.3 or
+   >= 0.7; unreadable digits and the extra digit of the extended resolution always) are changed, only one position
+   by -1 or +1; the carry to the higher digits follows from the arithmetic. Of the plausible candidates the one
+   closest to the value expected by the trend wins. A reading that is off by more (e.g. 5 read as 7) stays rejected.
+   Example: previous 550.78, read 550.70 (first pointer 7.9 read as 7 because the second just passed 0) -> 550.80. */
+bool ClassFlowPostProcessing::CorrectTransition(int _number, const string &_rawBeforeShift, double _minutes, double _expected) {
+    NumberPost *n = NUMBERS[_number];
+    string reason;
+
+    if (PlausibleValue(_number, n->Value, _minutes, &reason)) {
+        return false;
+    }
+
+    // positions of the raw value (without '.'), the last one has the lowest weight
+    int rawDigits = 0, rawDecimals = 0;
+    bool afterPoint = false;
+    for (char c : _rawBeforeShift) {
+        if (c == '.') {
+            afterPoint = true;
+            continue;
+        }
+        rawDigits++;
+        if (afterPoint) {
+            rawDecimals++;
+        }
+    }
+
+    std::vector<float> floats = RoiFloats(_number);
+    std::vector<bool> nearBoundary;
+    for (float f : floats) {
+        float frac = f - floorf(f);
+        nearBoundary.push_back(f < 0 || frac <= 0.3f || frac >= 0.7f);
+    }
+    while ((int)nearBoundary.size() < rawDigits) {
+        nearBoundary.push_back(true);   // extended resolution: extra digit of the last ROI
+    }
+    if ((int)nearBoundary.size() > rawDigits) {
+        return false;   // layout unknown, do not guess
+    }
+
+    double unit = pow(10, -n->Nachkomma);
+    bool found = false;
+    double best = 0;
+    string bestText;
+
+    for (int r = 0; r < rawDigits; r++) {          // r = position from the right
+        if (!nearBoundary[rawDigits - 1 - r]) {
+            continue;
+        }
+        double weight = pow(10, r - rawDecimals + n->DecimalShift);
+        if (weight < unit / 2) {
+            continue;   // below the displayed resolution
+        }
+        for (int delta = -1; delta <= 1; delta += 2) {
+            double candidate = std::stod(RundeOutput(n->Value + delta * weight, n->Nachkomma));
+            if (candidate < 0 || !PlausibleValue(_number, candidate, _minutes)) {
+                continue;
+            }
+            if (!found || fabs(candidate - _expected) < fabs(best - _expected)) {
+                found = true;
+                best = candidate;
+                bestText = "position " + std::to_string(rawDigits - r) + (delta > 0 ? " +1" : " -1");
+            }
+        }
+    }
+
+    if (!found) {
+        return false;
+    }
+
+    LogFile.WriteToFile(ESP_LOG_INFO, TAG, n->name + ": transition corrected (" + reason + "): Raw " + n->ReturnRawValue +
+                        " read " + RundeOutput(n->Value, n->Nachkomma) + " -> " + RundeOutput(best, n->Nachkomma) +
+                        " (" + bestText + ", previous value " + RundeOutput(n->PreValue, n->Nachkomma) +
+                        ", expected by trend " + RundeOutput(_expected, n->Nachkomma) + ", ROIs: " + RoiFloatsText(_number) + ")");
+    n->Value = best;
+    n->ReturnValue = RundeOutput(best, n->Nachkomma);
+    return true;
 }
 
 /* Interpolate unreadable digits ('N') from the readable digits around them, the previous value and the trend.

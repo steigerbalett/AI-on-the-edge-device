@@ -35,6 +35,10 @@ protected:
 
     string ErsetzteN(string, double _prevalue, bool _allowNegative = false, double _tolerance = 0, double _expected = NAN);
     double checkDigitConsistency(double input, int _decilamshift, bool _isanalog, double _preValue);
+    std::vector<float> RoiFloats(int _number);
+    string RoiFloatsText(int _number);
+    bool PlausibleValue(int _number, double _value, double _minutes, string *_reason = nullptr);
+    bool CorrectTransition(int _number, const string &_rawBeforeShift, double _minutes, double _expected);
 
     bool InitNUMBERS();
 	
