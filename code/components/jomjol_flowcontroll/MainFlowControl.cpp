@@ -1706,6 +1706,63 @@ esp_err_t handler_prevalue(httpd_req_t *req)
     return ESP_OK;
 }
 
+// Apply settings without reboot: requested by GET /reload_config?request=1, done by the flow task between rounds
+static volatile bool configReloadRequested = false;
+static std::mutex configReloadMutex;
+static std::string configReloadState = "idle";
+static std::string configReloadSections = "";
+static int configReloadSerial = 0;
+
+static void ProcessConfigReload(void)
+{
+    if (!configReloadRequested || !bFlowInitialized) {
+        return;
+    }
+    configReloadRequested = false;
+
+    std::string state, sections;
+    flowctrl.ReloadConfig(state, sections);
+    if (state == "applied") {
+        flowctrl.setAutoStartInterval(auto_interval);
+        SystemWatchdogSetFlowInterval(auto_interval);
+    }
+
+    std::lock_guard<std::mutex> lock(configReloadMutex);
+    configReloadState = state;
+    configReloadSections = sections;
+    configReloadSerial++;
+}
+
+esp_err_t handler_reload_config(httpd_req_t *req)
+{
+    char query[32] = "";
+    char value[8] = "";
+    bool request = httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+                   httpd_query_key_value(query, "request", value, sizeof(value)) == ESP_OK && value[0] == '1';
+
+    std::string json;
+    {
+        std::lock_guard<std::mutex> lock(configReloadMutex);
+        if (request) {
+            if (bFlowInitialized) {
+                configReloadState = "pending";
+                configReloadSections = "";
+                configReloadRequested = true;
+            }
+            else {
+                configReloadState = "error";
+            }
+        }
+        json = "{\"state\":\"" + configReloadState + "\",\"sections\":\"" + configReloadSections +
+               "\",\"serial\":" + std::to_string(configReloadSerial) + "}";
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    return httpd_resp_send(req, json.c_str(), json.length());
+}
+
 void task_autodoFlow(void *pvParameter)
 {
     int64_t fr_start, fr_delta_ms;
@@ -1752,6 +1809,8 @@ void task_autodoFlow(void *pvParameter)
 
     while (autostartIsEnabled)
     {
+        ProcessConfigReload();
+
         if (UpdateFlowPauseStateForTask())
         {
             if (flowctrl.getActStatus() != "Flow paused")
@@ -1844,16 +1903,37 @@ void task_autodoFlow(void *pvParameter)
         }
         else if (auto_interval > fr_delta_ms)
         {
-            const TickType_t xDelay = (auto_interval - fr_delta_ms) / portTICK_PERIOD_MS;
-            ESP_LOGD(TAG, "Autoflow: sleep for: %ldms", (long)xDelay);
-            vTaskDelay(xDelay);
+            ESP_LOGD(TAG, "Autoflow: sleep for: %ldms", (long)(auto_interval - fr_delta_ms));
+            // wait in steps, so that settings saved in the web interface are applied right away (interval included)
+            while ((esp_timer_get_time() - fr_start) / 1000 < auto_interval)
+            {
+                int64_t sliceStart = esp_timer_get_time();
+                vTaskDelay(pdMS_TO_TICKS(100));
+                if (esp_timer_get_time() - sliceStart < 90 * 1000)
+                {
+                    break;      // delay aborted (xTaskAbortDelay): start the next round right away, as before
+                }
+                if (configReloadRequested)
+                {
+                    ProcessConfigReload();
+                    if (g_flowFastMode && g_flowContinuous)
+                    {
+                        break;
+                    }
+                }
+                if (IsFlowPauseRequested())
+                {
+                    break;
+                }
+            }
         }
     }
 
     while (1)
     {
         // Keep flow task running to handle necessary sub tasks like reboot handler, etc..
-        vTaskDelay(2000 / portTICK_PERIOD_MS);
+        vTaskDelay(500 / portTICK_PERIOD_MS);
+        ProcessConfigReload();
     }
 
     vTaskDelete(NULL); // Delete this task if it exits from the loop above
@@ -1920,6 +2000,11 @@ void register_server_main_flow_task_uri(httpd_handle_t server)
 
     camuri.uri = "/setPreValue";
     camuri.handler = APPLY_BASIC_AUTH_FILTER(handler_prevalue);
+    camuri.user_ctx = NULL;
+    httpd_register_uri_handler(server, &camuri);
+
+    camuri.uri = "/reload_config";
+    camuri.handler = APPLY_BASIC_AUTH_FILTER(handler_reload_config);
     camuri.user_ctx = NULL;
     httpd_register_uri_handler(server, &camuri);
 

@@ -5,6 +5,8 @@
 
 #include <string>
 #include <mutex>
+#include <map>
+#include <stdint.h>
 
 #include "ClassFlow.h"
 #include "ClassFlowTakeImage.h"
@@ -44,6 +46,10 @@ protected:
 	std::mutex statusMutex;	// status is written by the flow task and read by HTTP handlers
 	void setStatus(const std::string &_status, const std::string &_statusWithTime);
 	int aktRunNr;
+	std::string configFile;
+	std::map<std::string, uint32_t> configSectionHashes;	// config.ini as it was loaded, per section
+	std::map<std::string, std::string> configSectionNames;	// section name as written in config.ini (for messages)
+	bool ReadConfigSectionHashes(std::map<std::string, uint32_t> &_hashes, std::map<std::string, bool> &_disabled);
 
 public:
 	ClassFlowControll();
@@ -51,6 +57,7 @@ public:
 	bool SetupModeActive;
 
 	void InitFlow(std::string config);
+	void ReloadConfig(std::string &_state, std::string &_sections);	// apply a changed config.ini without reboot
 	bool doFlow(string time);
 	void doFlowTakeImageOnly(string time);
 	bool getStatusSetupModus(){return SetupModeActive;};

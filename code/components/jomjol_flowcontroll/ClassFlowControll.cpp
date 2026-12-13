@@ -398,6 +398,198 @@ void ClassFlowControll::InitFlow(std::string config)
     }
 
     fclose(pFile);
+
+    configFile = config;
+    std::map<std::string, bool> disabled;
+    if (!ReadConfigSectionHashes(configSectionHashes, disabled)) {
+        configSectionHashes.clear();
+    }
+}
+
+/* Fingerprint of every section of config.ini (key: section name in upper case without a leading ';'). Lines are
+   compared trimmed, empty lines are ignored. Lines before the first section have the key "". */
+bool ClassFlowControll::ReadConfigSectionHashes(std::map<std::string, uint32_t> &_hashes, std::map<std::string, bool> &_disabled)
+{
+    _hashes.clear();
+    _disabled.clear();
+    if (configFile.empty()) {
+        return false;
+    }
+    FILE *f = fopen(configFile.c_str(), "r");
+    if (f == NULL) {
+        return false;
+    }
+
+    char buf[1024];
+    std::string section = "";
+    uint32_t hash = 2166136261u;
+    bool any = false;
+
+    auto store = [&]() {
+        if (any || !section.empty()) {
+            _hashes[section] = hash;
+        }
+    };
+
+    while (fgets(buf, sizeof(buf), f) != NULL) {
+        std::string line = trim(std::string(buf));
+        if (line.empty()) {
+            continue;
+        }
+        std::string head = line;
+        bool off = false;
+        if (head[0] == ';') {
+            head = trim(head.substr(1));
+            off = true;
+        }
+        if (!head.empty() && head[0] == '[') {
+            store();
+            section = toUpper(head);
+            _disabled[section] = off;
+            configSectionNames[section] = head;
+            hash = 2166136261u;
+            any = false;
+        }
+        for (char c : line) {
+            hash = (hash ^ (uint8_t)c) * 16777619u;
+        }
+        hash = (hash ^ '\n') * 16777619u;
+        any = true;
+    }
+    store();
+    fclose(f);
+    return true;
+}
+
+/* Apply a changed config.ini without reboot. Called by the flow task between rounds only.
+   Sections that can be applied at runtime: [PostProcessing], [AutoTimer], [DataLogging], [Debug], [TakeImage]
+   (camera settings; not resolution or demo mode). Any other changed section needs a reboot, then nothing is applied.
+   _state: applied | unchanged | reboot | error; _sections: the changed sections (for reboot: those that need it). */
+void ClassFlowControll::ReloadConfig(std::string &_state, std::string &_sections)
+{
+    std::map<std::string, uint32_t> now;
+    std::map<std::string, bool> disabled;
+    _sections = "";
+
+    if (configSectionHashes.empty() || !ReadConfigSectionHashes(now, disabled)) {
+        _state = "error";
+        return;
+    }
+
+    static const char *live[] = {"[POSTPROCESSING]", "[AUTOTIMER]", "[DATALOGGING]", "[DEBUG]", "[TAKEIMAGE]"};
+    std::vector<std::string> changed, reboot;
+
+    auto isLive = [](const std::string &_s) {
+        for (const char *l : live) {
+            if (_s == l) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    for (auto &e : now) {
+        auto old = configSectionHashes.find(e.first);
+        if (old == configSectionHashes.end() || old->second != e.second) {
+            changed.push_back(e.first);
+            if (!isLive(e.first) || old == configSectionHashes.end() || disabled[e.first]) {
+                reboot.push_back(e.first);
+            }
+        }
+    }
+    for (auto &e : configSectionHashes) {
+        if (now.find(e.first) == now.end()) {
+            changed.push_back(e.first);
+            reboot.push_back(e.first);      // section removed
+        }
+    }
+
+    auto join = [this](const std::vector<std::string> &_list) {
+        std::string s;
+        for (const std::string &e : _list) {
+            auto name = configSectionNames.find(e);
+            s += (s.empty() ? "" : ", ") + (e.empty() ? std::string("(top of file)") : (name != configSectionNames.end() ? name->second : e));
+        }
+        return s;
+    };
+
+    if (changed.empty()) {
+        _state = "unchanged";
+        return;
+    }
+    if (!reboot.empty()) {
+        _state = "reboot";
+        _sections = join(reboot);
+        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Configuration changed in " + _sections + ": needs a reboot to be applied");
+        return;
+    }
+
+    FILE *f = fopen(configFile.c_str(), "r");
+    if (f == NULL) {
+        _state = "error";
+        return;
+    }
+
+    bool ok = true;
+    if (flowtakeimage) {
+        flowtakeimage->needsReboot = false;
+    }
+
+    for (const std::string &section : changed) {
+        // find the section header
+        fseek(f, 0, SEEK_SET);
+        char buf[1024];
+        std::string line;
+        bool found = false;
+        while (fgets(buf, sizeof(buf), f) != NULL) {
+            line = trim(std::string(buf));
+            if (!line.empty() && line[0] == '[' && toUpper(line) == section) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            ok = false;
+            break;
+        }
+
+        if (section == "[POSTPROCESSING]") {
+            ok = flowpostprocessing != NULL && flowpostprocessing->ReloadParameter(f, line);
+        }
+        else if (section == "[TAKEIMAGE]") {
+            line = "[TakeImage]";       // ClassFlowTakeImage compares the exact spelling
+            ok = flowtakeimage != NULL && flowtakeimage->ReadParameter(f, line) && !flowtakeimage->needsReboot;
+            if (flowtakeimage != NULL && flowtakeimage->needsReboot) {
+                _state = "reboot";
+                _sections = "[TakeImage] (image size or demo mode)";
+                fclose(f);
+                LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Configuration: camera settings applied, " + _sections + " needs a reboot");
+                return;
+            }
+        }
+        else {
+            if (section == "[AUTOTIMER]") {
+                g_flowFastMode = false;         // a removed or disabled entry means the default
+                g_flowContinuous = false;
+            }
+            ok = ReadParameter(f, line);
+        }
+        if (!ok) {
+            break;
+        }
+    }
+    fclose(f);
+
+    if (!ok) {
+        _state = "error";
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Configuration could not be applied without reboot");
+        return;
+    }
+
+    configSectionHashes = now;
+    _state = "applied";
+    _sections = join(changed);
+    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Configuration applied without reboot: " + _sections);
 }
 
 std::string ClassFlowControll::getActStatusWithTime()

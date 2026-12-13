@@ -2380,11 +2380,13 @@ async function saveTextAsFile() {
             firework.launch('Configuration saved.', 'success', 2000);
         }
 		else {
-	        firework.launch('Configuration saved. It will get applied after the next reboot!<br><br>\n<a id="reboot_button" onclick="doReboot()">reboot now</a>', 'success', 5000);
+	        firework.launch('Configuration saved. Applying ...', 'success', 3000);
+	        ShowConfigApplyResult(await ApplyConfigWithoutReboot(domainname));
 	    }
     }
 	else {
-	    firework.launch('Configuration saved. It will get applied after the next reboot!<br><br>\n<a id="reboot_button" onclick="doReboot()">reboot now</a>', 'success', 5000);
+	    firework.launch('Configuration saved. Applying ...', 'success', 3000);
+	    ShowConfigApplyResult(await ApplyConfigWithoutReboot(domainname));
 	}
 
 	if (changeCamValue == 1) {

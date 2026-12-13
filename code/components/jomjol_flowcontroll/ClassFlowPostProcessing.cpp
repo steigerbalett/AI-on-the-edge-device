@@ -649,31 +649,26 @@ void ClassFlowPostProcessing::handlecheckDigitIncreaseConsistency(std::string _d
     }
 }
 
-bool ClassFlowPostProcessing::ReadParameter(FILE* pfile, string& aktparamgraph) {
+/* Configurable settings of a number (not its state), as they are without a config entry */
+void ClassFlowPostProcessing::SetNumberParameterDefaults(NumberPost *_number) {
+    _number->AllowNegativeRates = false;
+    _number->IgnoreLeadingNaN = false;
+    _number->MaxRateValue = 0.05;
+    _number->MaxRateType = RateChange; // per minute: does not grow with the interval, after outages or rejected rounds
+    _number->useMaxRateValue = false;
+    _number->checkDigitIncreaseConsistency = false;
+    _number->DecimalShift = 0;
+    _number->DecimalShiftInitial = 0;
+    _number->isExtendedResolution = false;
+    _number->AnalogToDigitTransitionStart=9.2;
+    _number->DigitToDigitTransitionStart=Digit_Transition_Area_Forward;
+    _number->ContinuousLastDigit = false;
+    _number->ChangeRateThreshold = 1;   // 2 held back real changes of up to 2 steps of the last digit
+}
+
+/* Parameter lines of the [PostProcessing] section (shared by the first load and the reload without reboot) */
+void ClassFlowPostProcessing::ParseParameterLines(FILE* pfile, string& aktparamgraph) {
     std::vector<string> splitted;
-    int _n;
-
-    aktparamgraph = trim(aktparamgraph);
-
-    if (aktparamgraph.size() == 0) {
-        if (!this->GetNextParagraph(pfile, aktparamgraph)) {
-            return false;
-        }
-    }
-
-    // Paragraph does not fit PostProcessing
-    if (aktparamgraph.compare("[PostProcessing]") != 0) {
-        return false;
-    }
-
-    if (!InitNUMBERS()) {
-        disabled = true;
-        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Post-processing initialization failed; disabling this step and skipping its configuration");
-        // InitFlow() advances using aktparamgraph. Consume this entire section so a failed
-        // allocation cannot leave the parser on [PostProcessing] and recreate the flow forever.
-        while (this->getNextLine(pfile, &aktparamgraph) && !this->isNewParagraph(aktparamgraph)) {}
-        return true;
-    }
 
     while (this->getNextLine(pfile, &aktparamgraph) && !this->isNewParagraph(aktparamgraph)) {
         splitted = ZerlegeZeile(aktparamgraph);
@@ -737,6 +732,59 @@ bool ClassFlowPostProcessing::ReadParameter(FILE* pfile, string& aktparamgraph) 
             }
         }
     }
+
+}
+
+/* Apply a changed [PostProcessing] section without reboot: the numbers keep their state (previous value, trend,
+   timestamps), only their settings are reset to the defaults and read again. */
+bool ClassFlowPostProcessing::ReloadParameter(FILE* pfile, string& aktparamgraph) {
+    aktparamgraph = trim(aktparamgraph);
+    if (toUpper(aktparamgraph) != "[POSTPROCESSING]" || NUMBERS.empty()) {
+        return false;
+    }
+
+    bool preValueUseBefore = PreValueUse;
+    PreValueUse = false;
+    PreValueAgeStartup = 30;
+    ErrorMessage = false;
+    for (NumberPost *number : NUMBERS) {
+        SetNumberParameterDefaults(number);
+    }
+
+    ParseParameterLines(pfile, aktparamgraph);
+    UpdateNachkommaDecimalShift();
+
+    if (PreValueUse && !preValueUseBefore) {
+        LoadPreValue();
+    }
+    return true;
+}
+
+bool ClassFlowPostProcessing::ReadParameter(FILE* pfile, string& aktparamgraph) {
+
+    aktparamgraph = trim(aktparamgraph);
+
+    if (aktparamgraph.size() == 0) {
+        if (!this->GetNextParagraph(pfile, aktparamgraph)) {
+            return false;
+        }
+    }
+
+    // Paragraph does not fit PostProcessing
+    if (aktparamgraph.compare("[PostProcessing]") != 0) {
+        return false;
+    }
+
+    if (!InitNUMBERS()) {
+        disabled = true;
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Post-processing initialization failed; disabling this step and skipping its configuration");
+        // InitFlow() advances using aktparamgraph. Consume this entire section so a failed
+        // allocation cannot leave the parser on [PostProcessing] and recreate the flow forever.
+        while (this->getNextLine(pfile, &aktparamgraph) && !this->isNewParagraph(aktparamgraph)) {}
+        return true;
+    }
+
+    ParseParameterLines(pfile, aktparamgraph);
 
     if (PreValueUse) {
         return LoadPreValue();
@@ -821,19 +869,7 @@ bool ClassFlowPostProcessing::InitNUMBERS() {
         _number->FlowRateAct = 0; // m3 / min
         _number->TrendRate = 0;
         _number->PreValueOkay = false;
-        _number->AllowNegativeRates = false;
-        _number->IgnoreLeadingNaN = false;
-        _number->MaxRateValue = 0.05;
-        _number->MaxRateType = RateChange; // per minute: does not grow with the interval, after outages or rejected rounds
-        _number->useMaxRateValue = false;
-        _number->checkDigitIncreaseConsistency = false;
-        _number->DecimalShift = 0;
-        _number->DecimalShiftInitial = 0;
-        _number->isExtendedResolution = false;
-        _number->AnalogToDigitTransitionStart=9.2;
-        _number->DigitToDigitTransitionStart=Digit_Transition_Area_Forward;
-        _number->ContinuousLastDigit = false;
-        _number->ChangeRateThreshold = 1;   // 2 held back real changes of up to 2 steps of the last digit
+        SetNumberParameterDefaults(_number);
 
         _number->Value = 0; // last value read out, incl. corrections
         _number->ReturnValue = ""; // corrected return value, possibly with error message

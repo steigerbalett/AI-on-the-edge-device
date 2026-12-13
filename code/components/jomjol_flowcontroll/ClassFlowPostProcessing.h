@@ -41,6 +41,8 @@ protected:
     bool CorrectTransition(int _number, const string &_rawBeforeShift, double _minutes, double _expected);
 
     bool InitNUMBERS();
+    static void SetNumberParameterDefaults(NumberPost *_number);
+    void ParseParameterLines(FILE* pfile, string& aktparamgraph);
 	
     void handleDecimalSeparator(string _decsep, string _value);
     void handleMaxRateValue(string _decsep, string _value);
@@ -63,6 +65,7 @@ public:
     ClassFlowPostProcessing(std::vector<ClassFlow*>* lfc, ClassFlowCNNGeneral *_analog, ClassFlowCNNGeneral *_digit);
     virtual ~ClassFlowPostProcessing();
     bool ReadParameter(FILE* pfile, string& aktparamgraph);
+    bool ReloadParameter(FILE* pfile, string& aktparamgraph);
     bool doFlow(string time);
     string getReadout(int _number);
     string getReadoutParam(bool _rawValue, bool _noerror, int _number = 0);

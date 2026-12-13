@@ -224,3 +224,52 @@ async function MakeRefImageZW(zw, _enhance, _domainname) {
     return false;
 }
 
+
+/* Apply a saved config.ini without reboot. The firmware compares config.ini with the configuration it runs with:
+   changes in Post-Processing, Auto Timer, Data Logging, Debug and the camera settings are applied after the
+   current round, any other change needs a reboot. Returns {state, sections}:
+   applied | unchanged | reboot | pending (not done within the wait time, it will still be applied) | error */
+async function ApplyConfigWithoutReboot(_domainname) {
+    var url = _domainname + "/reload_config";
+    try {
+        var response = await fetch(url + "?request=1", {cache: "no-store"});
+        if (!response.ok) {
+            return {state: "error", sections: ""};
+        }
+        var status = await response.json();
+        var deadline = Date.now() + 90000;
+
+        while (status.state == "pending" && Date.now() < deadline) {
+            await new Promise(function (resolve) { setTimeout(resolve, 1000); });
+            response = await fetch(url, {cache: "no-store"});
+            if (!response.ok) {
+                return {state: "error", sections: ""};
+            }
+            status = await response.json();
+        }
+        return status;
+    } catch (error) {
+        console.warn("Applying the configuration without reboot failed:", error);
+        return {state: "error", sections: ""};
+    }
+}
+
+function ShowConfigApplyResult(_status) {
+    var rebootLink = '<br><br>\n<a id="reboot_button" onclick="doReboot()">reboot now</a>';
+
+    if (_status.state == "applied") {
+        firework.launch('Configuration saved and applied without reboot (' + _status.sections + ').', 'success', 5000);
+    }
+    else if (_status.state == "unchanged") {
+        firework.launch('Configuration saved. Nothing changed.', 'success', 3000);
+    }
+    else if (_status.state == "pending") {
+        firework.launch('Configuration saved. It will be applied after the current round.', 'success', 5000);
+    }
+    else if (_status.state == "reboot") {
+        firework.launch('Configuration saved. Changes in ' + _status.sections + ' need a reboot to get applied.' + rebootLink, 'success', 10000);
+    }
+    else {
+        firework.launch('Configuration saved. It will get applied after the next reboot!' + rebootLink, 'success', 5000);
+    }
+}

@@ -509,8 +509,18 @@ bool ClassFlowTakeImage::ReadParameter(FILE *pfile, string &aktparamgraph)
 
         else if ((toUpper(splitted[0]) == "DEMO") && (splitted.size() > 1))
         {
+            bool demoBefore = CCstatus.DemoMode;
             CCstatus.DemoMode = alphanumericToBoolean(splitted[1]);
-            if (CCstatus.DemoMode == true)
+            if (rawImage != NULL)
+            {
+                // reload without reboot: switching the demo mode needs a restart
+                if (CCstatus.DemoMode != demoBefore)
+                {
+                    CCstatus.DemoMode = demoBefore;
+                    needsReboot = true;
+                }
+            }
+            else if (CCstatus.DemoMode == true)
             {
                 Camera.useDemoMode();
             }
@@ -523,7 +533,16 @@ bool ClassFlowTakeImage::ReadParameter(FILE *pfile, string &aktparamgraph)
         return false;
     }
 
-    delete rawImage;
+    if (rawImage != NULL)
+    {
+        // Reload without reboot: other steps keep a pointer to this image, so it is never replaced at runtime
+        if (rawImage->width != CCstatus.ImageWidth || rawImage->height != CCstatus.ImageHeight)
+        {
+            needsReboot = true;
+        }
+        return true;
+    }
+
     rawImage = new (std::nothrow) CImageBasis("rawImage");
     if (rawImage == NULL) {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Unable to allocate raw image object");

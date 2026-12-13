@@ -25,6 +25,7 @@ public:
     ClassFlowTakeImage(std::vector<ClassFlow *> *lfc);
 
     bool ReadParameter(FILE *pfile, string &aktparamgraph);
+    bool needsReboot = false;   // set by a reload without reboot when a change cannot be applied at runtime
     bool doFlow(string time);
     string getHTMLSingleStep(string host);
     time_t getTimeImageTaken(void);
