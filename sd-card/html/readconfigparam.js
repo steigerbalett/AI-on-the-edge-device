@@ -642,6 +642,7 @@ function WriteConfigININew() {
                         text = text + " " + NUMBERS[_roi]["digit"][_roiddet]["dx"];
                         text = text + " " + NUMBERS[_roi]["digit"][_roiddet]["dy"];
                         text = text + " " + NUMBERS[_roi]["digit"][_roiddet]["CCW"];
+                        text = text + ROIEvaluationText(NUMBERS[_roi]["digit"][_roiddet]);
                         config_split.push(text);
                     }
                 }
@@ -658,9 +659,7 @@ function WriteConfigININew() {
                         text = text + " " + NUMBERS[_roi]["analog"][_roiddet]["dx"];
                         text = text + " " + NUMBERS[_roi]["analog"][_roiddet]["dy"];
                         text = text + " " + NUMBERS[_roi]["analog"][_roiddet]["CCW"];
-                        if (NUMBERS[_roi]["analog"][_roiddet]["Hidden"] == "true") {
-                            text = text + " true";      // covered pointer, calculated from the next higher one
-                        }
+                        text = text + ROIEvaluationText(NUMBERS[_roi]["analog"][_roiddet]);
                         config_split.push(text);
                     }
                 }
@@ -695,6 +694,17 @@ function getConfigCategory() {
     return category;
 }
 
+/* Optional fields of a ROI line: " <not used for the value> [<analysed>]", only written if not the default
+   (used for the value and analysed), the 8th field only if it differs from its default (analysed = used) */
+function ROIEvaluationText(_roi) {
+    var hidden = String(_roi["Hidden"]).toLowerCase() == "true";
+    var analyze = (typeof _roi["Analyze"] === "undefined") ? !hidden : String(_roi["Analyze"]).toLowerCase() == "true";
+    if (analyze == !hidden) {
+        return hidden ? " true" : "";
+    }
+    return " " + (hidden ? "true" : "false") + " " + (analyze ? "true" : "false");
+}
+
 function ExtractROIs(_aktline, _type){
     var linesplit = ZerlegeZeile(_aktline);
     abc = getNUMBERS(linesplit[0], _type);
@@ -713,6 +723,12 @@ function ExtractROIs(_aktline, _type){
     abc["Hidden"] = "false";
     if (linesplit.length >= 7) {
         abc["Hidden"] = (linesplit[6].toLowerCase() == "true") ? "true" : "false";
+    }
+
+    // analysed by the neural network, default: if used for the value
+    abc["Analyze"] = (abc["Hidden"] == "true") ? "false" : "true";
+    if (linesplit.length >= 8) {
+        abc["Analyze"] = (linesplit[7].toLowerCase() == "true") ? "true" : "false";
     }
 }
 

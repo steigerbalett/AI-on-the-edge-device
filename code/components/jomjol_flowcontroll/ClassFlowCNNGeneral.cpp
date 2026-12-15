@@ -77,29 +77,49 @@ string ClassFlowCNNGeneral::getReadout(int _analog = 0, bool _extendedResolution
         std::vector<roi*> &rois = GENERAL[_analog]->ROI;
         int count = rois.size();
 
-        // Covered pointers (ROI option "hidden"): the fractional part of the next higher pointer
-        // shows where the covered pointer stands (higher pointer at 3.7 -> covered pointer at 7.x).
-        // The next lower pointer then corrects it at the digit boundary like a readable pointer.
-        // Without a readable higher pointer the digit is unknown ('N'); post-processing then
-        // calculates it from the previous value.
+        // Pointers not used for the value (ROI option "hidden", e.g. covered): their position is calculated.
+        // The fractional part of the next higher pointer shows where the pointer stands (higher pointer at 3.7 ->
+        // about 7). That estimate is coarse (an error of 0.1 of the higher pointer is a whole digit here), so it is
+        // snapped to the next lower readable pointer, which gives the exact fraction: 7.0 estimated, lower pointer at 8.6
+        // -> 6.86. With a previous value, post-processing does not use the digit of the estimate at all, it follows the
+        // previous value (with carry from the lower pointers) and uses the estimate only as cross-check.
+        // Without a readable higher pointer the digit is unknown ('N').
+        std::vector<float> values(count);
+        for (int i = 0; i < count; ++i) {
+            rois[i]->estimate = -1;
+            values[i] = rois[i]->hidden ? -1 : rois[i]->result_float;
+        }
         for (int i = 0; i < count; ++i) {
             if (!rois[i]->hidden) {
                 continue;
             }
-            if (i > 0 && !rois[i - 1]->hidden && rois[i - 1]->result_float >= 0) {
-                float upper = rois[i - 1]->result_float;
+            float estimate = -1;
+            if (i > 0 && values[i - 1] >= 0) {
+                float upper = values[i - 1];
                 // rounded to 1/100, otherwise float noise turns 2.1 -> 0.99999 into digit 0 instead of 1
-                rois[i]->result_float = roundf((upper - floor(upper)) * 1000) / 100;
-                LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout: " + GENERAL[_analog]->name + "." + rois[i]->name + " is covered, calculated from " +
-                                    rois[i - 1]->name + " (" + std::to_string(upper) + "): " + std::to_string(rois[i]->result_float));
+                estimate = roundf((upper - floor(upper)) * 1000) / 100;
+                if (estimate >= 10) {
+                    estimate -= 10;
+                }
+                if (i + 1 < count && !rois[i + 1]->hidden && rois[i + 1]->result_float >= 0) {
+                    float frac = fmodf(rois[i + 1]->result_float, 10) / 10;     // lower pointer 8.6 -> .86
+                    int digit = ((int)lroundf(estimate - frac) % 10 + 10) % 10;
+                    estimate = digit + frac;
+                }
+                LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout: " + GENERAL[_analog]->name + "." + rois[i]->name + " is not used, calculated from " +
+                                    rois[i - 1]->name + " (" + std::to_string(upper) + "): " + std::to_string(estimate));
             }
             else {
-                rois[i]->result_float = -1;
-                LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout: " + GENERAL[_analog]->name + "." + rois[i]->name + " is covered and has no readable higher pointer -> N");
+                LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout: " + GENERAL[_analog]->name + "." + rois[i]->name + " is not used and has no readable higher pointer -> N");
+            }
+            rois[i]->estimate = estimate;
+            values[i] = estimate;
+            if (!rois[i]->analyze) {
+                rois[i]->result_float = estimate;   // shown in the web UI
             }
         }
 
-        float number = rois[count - 1]->result_float;
+        float number = values[count - 1];
 
         if (number < 0) {
             prev = -1;
@@ -119,12 +139,12 @@ string ClassFlowCNNGeneral::getReadout(int _analog = 0, bool _extendedResolution
         }
 
         for (int i = count - 2; i >= 0; --i) {
-            if (rois[i]->result_float < 0) {
+            if (values[i] < 0) {
                 prev = -1;
                 result = "N" + result;
                 continue;
             }
-            prev = PointerEvalAnalogNew(rois[i]->result_float, prev);
+            prev = PointerEvalAnalogNew(values[i], prev);
             result = std::to_string(prev) + result;
         }
         return result;
@@ -132,7 +152,7 @@ string ClassFlowCNNGeneral::getReadout(int _analog = 0, bool _extendedResolution
 
     if (CNNType == Digit) {
         for (int i = 0; i < GENERAL[_analog]->ROI.size(); ++i) {
-            if ((GENERAL[_analog]->ROI[i]->result_klasse >= 0) && (GENERAL[_analog]->ROI[i]->result_klasse < 10)) {
+            if (!GENERAL[_analog]->ROI[i]->hidden && (GENERAL[_analog]->ROI[i]->result_klasse >= 0) && (GENERAL[_analog]->ROI[i]->result_klasse < 10)) {
                 result = result + std::to_string(GENERAL[_analog]->ROI[i]->result_klasse);
             }
             else {
@@ -144,6 +164,9 @@ string ClassFlowCNNGeneral::getReadout(int _analog = 0, bool _extendedResolution
 
     if ((CNNType == DoubleHyprid10) || (CNNType == Digit100)) {
         float number = GENERAL[_analog]->ROI[GENERAL[_analog]->ROI.size() - 1]->result_float;
+        if (GENERAL[_analog]->ROI[GENERAL[_analog]->ROI.size() - 1]->hidden) {
+            number = -1;    // not used for the value: 'N', post-processing follows the previous value
+        }
         // NaN?
         if ((number >= 0) && (number < 10)) {
             // is only set if it is the first digit (no analogue before!)
@@ -181,7 +204,7 @@ string ClassFlowCNNGeneral::getReadout(int _analog = 0, bool _extendedResolution
         }
 
         for (int i = GENERAL[_analog]->ROI.size() - 2; i >= 0; --i) {
-            if ((GENERAL[_analog]->ROI[i]->result_float >= 0) && (GENERAL[_analog]->ROI[i]->result_float < 10)) {
+            if (!GENERAL[_analog]->ROI[i]->hidden && (GENERAL[_analog]->ROI[i]->result_float >= 0) && (GENERAL[_analog]->ROI[i]->result_float < 10)) {
                 prev = PointerEvalHybridNew(GENERAL[_analog]->ROI[i]->result_float, GENERAL[_analog]->ROI[i+1]->result_float, prev, false, AnalogToDigitTransitionStart, false, DigitToDigitTransitionStart);
                 LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "getReadout#PointerEvalHybridNew()= " + std::to_string(prev));
                 result = std::to_string(prev) + result;
@@ -473,9 +496,14 @@ bool ClassFlowCNNGeneral::ReadParameter(FILE* pfile, string& aktparamgraph) {
                 neuroi->CCW = toUpper(splitted[5]) == "TRUE";
             }
 
+            // 7th field: not used for the value (covered), 8th field: evaluated by the network (default: if used)
             neuroi->hidden = false;
             if (splitted.size() >= 7) {
                 neuroi->hidden = toUpper(splitted[6]) == "TRUE";
+            }
+            neuroi->analyze = !neuroi->hidden;
+            if (splitted.size() >= 8) {
+                neuroi->analyze = toUpper(splitted[7]) == "TRUE";
             }
             
             neuroi->result_float = -1;
@@ -574,6 +602,8 @@ general* ClassFlowCNNGeneral::GetGENERAL(string _name, bool _create = true) {
     neuroi->isReject = true;
     neuroi->CCW = false;
     neuroi->hidden = false;
+    neuroi->analyze = true;
+    neuroi->estimate = -1;
     neuroi->name = _roi;
     _ret->ROI.push_back(neuroi);
 
@@ -863,12 +893,15 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
         for (roi *r : sequence->ROI) {
             ++roiTotal;
             r->reuse = false;
-            if (r->hidden) {
-                // covered pointer: its own reading is never used (calculated from the next higher pointer)
+            if (!r->analyze) {
+                // ROI not evaluated by the network (covered, or switched off in the expert settings)
                 r->reuse = true;
                 r->isReject = false;
+                r->lastValid = false;
+                r->result_float = -1;
+                r->result_klasse = -1;
                 ++roiReused;
-                roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("hidden");
+                roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("off");
                 continue;
             }
             CImageBasis *img = r->image;

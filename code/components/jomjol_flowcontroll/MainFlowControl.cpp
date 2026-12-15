@@ -28,6 +28,9 @@
 #include "server_GPIO.h"
 
 #include "server_file.h"
+#ifdef ENABLE_MQTT
+#include "server_mqtt.h"
+#endif // ENABLE_MQTT
 #include "server_ota.h"
 
 #include "read_wlanini.h"
@@ -1747,6 +1750,10 @@ static void ProcessConfigReload(void)
     if (state == "applied") {
         flowctrl.setAutoStartInterval(auto_interval);
         SystemWatchdogSetFlowInterval(auto_interval);
+#ifdef ENABLE_MQTT
+        // e.g. leak detection switched on: announce the changed entities to Home Assistant after the next round
+        scheduleDiscoveryAndStaticTopics();
+#endif // ENABLE_MQTT
     }
 
     std::lock_guard<std::mutex> lock(configReloadMutex);

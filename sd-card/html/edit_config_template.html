@@ -1058,6 +1058,23 @@
             <td>$TOOLTIP_PostProcessing_NUMBER.IgnoreLeadingNaN</td>
         </tr>
 
+        <tr class="expert" unused_id="exROIEvaluation">
+            <td class="indent2" style="vertical-align: top; padding-top: 8px;">
+                <label><class id="PostProcessing_ROIEvaluation_text" style="color:black;">ROI Evaluation</class></label>
+            </td>
+            <td colspan="2">
+                <div id="ROIEvaluation_table"></div>
+                <div style="font-size: 0.85em; color: grey;">
+                    <b>Analyse</b>: the neural network evaluates the ROI (default: every ROI that is not covered).
+                    A ROI only analysed can be used e.g. as leak source.<br>
+                    <b>Use for value</b>: the reading goes into the value. A pointer not used is calculated: its digit
+                    follows the previous value with the carry of the lower pointers, the next higher pointer serves as
+                    cross-check (without previous value as estimate). A digit not used follows the previous value.
+                    Same as "covered" on the Analog ROI page.
+                </div>
+            </td>
+        </tr>
+
         <tr>
             <td class="indent2" style="padding-top:15px">
                 <label><class id="PostProcessing_LeakDetection_text" style="color:black;">Leak Detection</class></label>
@@ -2149,6 +2166,44 @@ function UpdateLeakIgnoreFlow(_number) {
     box.disabled = (mode.value != "pixel");
 }
 
+/* Expert setting per ROI of the selected number: analysed by the network / used for the value. Written directly
+   into NUMBERS (ROI lines: <number>.<roi> x y dx dy CCW <not used> <analysed>) */
+function RenderROIEvaluation(_number) {
+    var div = document.getElementById("ROIEvaluation_table");
+    if (!div || _number < 0 || !NUMBERS[_number]) {
+        return;
+    }
+    var html = '<table style="width: auto; border-collapse: collapse;"><tr><th style="text-align:left; padding-right: 12px;">ROI</th>' +
+               '<th style="padding-right: 12px;">Analyse</th><th>Use for value</th></tr>';
+    ["digit", "analog"].forEach(function (type) {
+        (NUMBERS[_number][type] || []).forEach(function (roi, k) {
+            var hidden = String(roi["Hidden"]).toLowerCase() == "true";
+            var analyze = (typeof roi["Analyze"] === "undefined") ? !hidden : String(roi["Analyze"]).toLowerCase() == "true";
+            var id = type + "_" + k;
+            html += '<tr><td style="padding-right: 12px;">' + type + ' ' + roi["name"] + '</td>' +
+                    '<td style="text-align:center"><input type="checkbox" id="roiAnalyze_' + id + '"' + (analyze ? ' checked' : '') +
+                    (!hidden ? ' disabled title="a ROI used for the value is always analysed"' : '') +
+                    ' onclick="ChangeROIEvaluation(' + _number + ', \'' + type + '\', ' + k + ')"></td>' +
+                    '<td style="text-align:center"><input type="checkbox" id="roiUse_' + id + '"' + (!hidden ? ' checked' : '') +
+                    ' onclick="ChangeROIEvaluation(' + _number + ', \'' + type + '\', ' + k + ')"></td></tr>';
+        });
+    });
+    html += '</table>';
+    div.innerHTML = html;
+}
+
+function ChangeROIEvaluation(_number, _type, _k) {
+    var roi = NUMBERS[_number][_type][_k];
+    var use = document.getElementById("roiUse_" + _type + "_" + _k).checked;
+    var analyze = document.getElementById("roiAnalyze_" + _type + "_" + _k).checked;
+    if (use) {
+        analyze = true;     // a ROI used for the value needs its reading
+    }
+    roi["Hidden"] = use ? "false" : "true";
+    roi["Analyze"] = analyze ? "true" : "false";
+    RenderROIEvaluation(_number);
+}
+
 function UpdateInputIndividual(sel) {
     if (NUNBERSAkt != -1) {
         // ReadParameter(param, "PostProcessing", "PreValueUse", false, NUNBERSAkt);
@@ -2181,6 +2236,7 @@ function UpdateInputIndividual(sel) {
 
     // var sel = document.getElementById("Numbers_value1");
     NUNBERSAkt = sel.selectedIndex;
+    RenderROIEvaluation(NUNBERSAkt);
     // WriteParameter(param, category, "PostProcessing", "PreValueUse", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "DecimalShift", true, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "AnalogToDigitTransitionStart", true, NUNBERSAkt);

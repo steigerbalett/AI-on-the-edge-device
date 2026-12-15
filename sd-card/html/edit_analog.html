@@ -358,6 +358,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             firework.launch('The first pointer has no higher pointer to calculate from. Its digit is then taken from the previous value.', 'warning', 10000);
         }
         ROIInfo[aktindex]["Hidden"] = document.getElementById("Hidden").checked ? "true" : "false";
+        ROIInfo[aktindex]["Analyze"] = document.getElementById("Hidden").checked ? "false" : "true";   // covered: not analysed
 
         UpdateROIs();
     }

@@ -60,6 +60,8 @@ protected:
     roi* LeakSourceROI(NumberPost *_number, bool *_analog);
     void CheckLeak(NumberPost *_number);
     bool LeakIgnoresFlow(NumberPost *_number);
+    string UnusedROIsAsN(NumberPost *_number, const string &_raw);
+    void CheckUnusedROIs(NumberPost *_number, const string &_withN, const string &_estimated, const string &_tracked);
     void handleLeakStar(string _decsep, const std::vector<string> &_splitted);
     bool LeakUsesStar(NumberPost *_number);
     void CompareLeakStar(NumberPost *_number);

@@ -1005,6 +1005,66 @@ void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
     _number->Leak = leak;
 }
 
+/* Raw value (before the decimal shift) with 'N' for every analog pointer that is not used for the value but has an
+   estimate (pointers without estimate are 'N' already). Analog part = after the '.' if the number has digits. */
+string ClassFlowPostProcessing::UnusedROIsAsN(NumberPost *_number, const string &_raw) {
+    if (_number->analog_roi == NULL) {
+        return _raw;
+    }
+    string out = _raw;
+    size_t start = 0;
+    if (_number->digit_roi != NULL) {
+        size_t dot = _raw.find('.');
+        if (dot == string::npos) {
+            return _raw;
+        }
+        start = dot + 1;
+    }
+    std::vector<roi*> &rois = _number->analog_roi->ROI;
+    for (size_t i = 0; i < rois.size(); ++i) {
+        if (!rois[i]->hidden || rois[i]->estimate < 0) {
+            continue;
+        }
+        size_t pos = start + i;
+        if (pos < out.length()) {
+            out[pos] = 'N';
+        }
+        if (i == rois.size() - 1 && _number->isExtendedResolution && pos + 1 < out.length()) {
+            out[pos + 1] = 'N';     // extended resolution: fraction of the last pointer
+        }
+    }
+    return out;
+}
+
+/* Cross-check of the pointers that followed the previous value: the estimate from the higher pointer is noisy (an
+   error of 0.1 of the higher pointer is a whole digit), but on average it must agree with the followed digit. The
+   difference (estimate - followed, -5..4) of the highest such pointer is averaged over about 20 rounds; an average of
+   a whole digit or more means the previous value is probably wrong: warn once, again only after it agreed in between.
+   _withN = value with 'N' at the followed positions, _estimated = value from the estimates, _tracked = result. */
+void ClassFlowPostProcessing::CheckUnusedROIs(NumberPost *_number, const string &_withN, const string &_estimated, const string &_tracked) {
+    if (_withN.length() != _estimated.length() || _withN.length() != _tracked.length()) {
+        return;
+    }
+    for (size_t p = 0; p < _withN.length(); ++p) {
+        char e = _estimated[p], t = _tracked[p];
+        if (_withN[p] != 'N' || e < '0' || e > '9' || t < '0' || t > '9') {
+            continue;
+        }
+        int d = ((e - t) % 10 + 15) % 10 - 5;     // -5..4
+        _number->unusedOffset = 0.95f * _number->unusedOffset + 0.05f * d;
+        if (fabsf(_number->unusedOffset) >= 1.0f && !_number->unusedOffsetWarned) {
+            _number->unusedOffsetWarned = true;
+            LogFile.WriteToFile(ESP_LOG_WARN, TAG, _number->name + ": a pointer not used for the value follows the previous value (" +
+                                _tracked + "), but its estimate from the higher pointer is on average " + RundeOutput(_number->unusedOffset, 1) +
+                                " digits off (" + _estimated + "). If the value is wrong, set the previous value");
+        }
+        else if (fabsf(_number->unusedOffset) < 0.3f) {
+            _number->unusedOffsetWarned = false;
+        }
+        return;     // only the highest of these pointers
+    }
+}
+
 bool ClassFlowPostProcessing::LeakIgnoresFlow(NumberPost *_number) {
     if (_number->LeakIgnoreFlow >= 0) {
         return _number->LeakIgnoreFlow == 1;
@@ -1391,6 +1451,33 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
 			
         NUMBERS[j]->ReturnValue = NUMBERS[j]->ReturnRawValue;
 
+        // Analog pointers not used for the value (covered): with a previous value, their digit follows the previous
+        // value with the carry of the lower pointers ('N' -> ErsetzteN). Their estimate from the higher pointer is
+        // much less precise and is only used as cross-check (and without previous value).
+        bool unusedTracked = false;
+        string withN;
+        bool hasUnused = false;     // ROIs not used for the value: their 'N' is regular, not worth an INFO log line
+        for (general *g : {NUMBERS[j]->digit_roi, NUMBERS[j]->analog_roi}) {
+            if (g != NULL) {
+                for (roi *r : g->ROI) {
+                    hasUnused |= r->hidden;
+                }
+            }
+        }
+        if (PreValueUse && NUMBERS[j]->PreValueOkay) {
+            string tracked = UnusedROIsAsN(NUMBERS[j], rawBeforeShift);
+            if (tracked != rawBeforeShift) {
+                string shiftedRaw = ShiftDecimal(rawBeforeShift, NUMBERS[j]->DecimalShift);
+                tracked = ShiftDecimal(tracked, NUMBERS[j]->DecimalShift);
+                size_t stripped = shiftedRaw.length() - NUMBERS[j]->ReturnRawValue.length();   // IgnoreLeadingNaN
+                if (stripped < tracked.length()) {
+                    NUMBERS[j]->ReturnValue = tracked.substr(stripped);
+                    withN = NUMBERS[j]->ReturnValue;
+                    unusedTracked = true;
+                }
+            }
+        }
+
         if (findDelimiterPos(NUMBERS[j]->ReturnValue, "N") != std::string::npos) {
             if (PreValueUse && NUMBERS[j]->PreValueOkay) {
                 double tolerance = std::max(2.0, (double)NUMBERS[j]->ChangeRateThreshold) / pow(10, NUMBERS[j]->Nachkomma);
@@ -1401,7 +1488,10 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                     expected += NUMBERS[j]->TrendRate * minutesSincePre;
                 }
                 NUMBERS[j]->ReturnValue = ErsetzteN(NUMBERS[j]->ReturnValue, NUMBERS[j]->PreValue, NUMBERS[j]->AllowNegativeRates, tolerance, expected);
-                LogFile.WriteToFile(ESP_LOG_INFO, TAG, NUMBERS[j]->name + ": unreadable digit interpolated: Raw " + NUMBERS[j]->ReturnRawValue +
+                if (unusedTracked) {
+                    CheckUnusedROIs(NUMBERS[j], withN, NUMBERS[j]->ReturnRawValue, NUMBERS[j]->ReturnValue);
+                }
+                LogFile.WriteToFile(hasUnused ? ESP_LOG_DEBUG : ESP_LOG_INFO, TAG, NUMBERS[j]->name + ": unreadable digit interpolated: Raw " + NUMBERS[j]->ReturnRawValue +
                                     " -> " + NUMBERS[j]->ReturnValue + " (previous value " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) +
                                     ", expected by trend " + RundeOutput(expected, NUMBERS[j]->Nachkomma) + ")");
             }

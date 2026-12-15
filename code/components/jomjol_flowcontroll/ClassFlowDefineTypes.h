@@ -17,7 +17,9 @@ struct roi {
     float result_float;
     int result_klasse;
     bool isReject, CCW;
-    bool hidden;    // analog pointer covered: position is calculated from the next higher pointer
+    bool hidden;    // not used for the value (covered): an analog pointer is calculated from its neighbours, a digit is 'N'
+    bool analyze = true;    // evaluated by the neural network (default: not for a covered ROI), e.g. only as leak source
+    float estimate = -1;    // analog pointer not used for the value: position calculated from its neighbours (-1 = none)
     string name;
     CImageBasis *image, *image_org;
     // Skip unchanged ROIs: network input of the last real evaluation (PSRAM) and how often its result was reused
@@ -108,6 +110,8 @@ struct NumberPost {
     int64_t leakLowFlowUs = 0;      // state: time with movement at a small flow (<= LeakMaxRate) since leakMovingSinceUs
     float leakAnchor = -1;          // state: reading at the last detected movement (LeakMode = value)
     string leakSourceName;          // state: ROI used (for log and web UI)
+    float unusedOffset = 0;         // state: average difference (digits) between estimate and followed digit of a pointer not used for the value
+    bool unusedOffsetWarned = false;    // state: warning about unusedOffset logged
     // Leak star ROI (<NUMBER>.LeakStar = x y dx dy): own area of the aligned image only for the leak detection, e.g. the
     // turning star of a water meter. No neural network, no value; its image is compared with the previous round.
     int LeakStarX = 0, LeakStarY = 0, LeakStarDX = 0, LeakStarDY = 0;   // setting, LeakStarDX = 0: no star ROI
