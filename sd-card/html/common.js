@@ -51,7 +51,7 @@ function LoadHostname() {
                 document.getElementById("id_title").innerHTML  = "Digitizer - AI on the edge - " + hostname;
         }
         else {
-                console.warn(request.statusText, request.responseText);
+                console.warn(xhttp.statusText, xhttp.responseText);
         }
     });
 
@@ -145,7 +145,7 @@ function LoadFwVersion() {
             compareVersions();
         }
         else {
-            console.warn(request.statusText, request.responseText);
+            console.warn(xhttp.statusText, xhttp.responseText);
             fwVersion = "NaN";
         }
     });
@@ -171,7 +171,7 @@ function LoadWebUiVersion() {
             compareVersions();
         }
         else {
-            console.warn(request.statusText, request.responseText);
+            console.warn(xhttp.statusText, xhttp.responseText);
             webUiVersion = "NaN";
         }
     });

@@ -210,6 +210,7 @@ static bool ota_update_task(std::string fn)
     if (data_read <= 0)
     {
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Error: SSL data read error");
+        fclose(f);
         return false;
     }
 
@@ -250,6 +251,7 @@ static bool ota_update_task(std::string fn)
                         LogFile.WriteToFile(ESP_LOG_WARN, TAG, "New version is the same as invalid version");
                         LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Previously, there was an attempt to launch the firmware with " + string(invalid_app_info.version) + " version, but it failed");
                         LogFile.WriteToFile(ESP_LOG_WARN, TAG, "The firmware has been rolled back to the previous version");
+                        fclose(f);
                         return false;
                     }
                 }
@@ -260,6 +262,7 @@ static bool ota_update_task(std::string fn)
                 if (err != ESP_OK)
                 {
                     LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_ota_begin failed (" + string(esp_err_to_name(err)) + ")");
+                    fclose(f);
                     return false;
                 }
                 ESP_LOGI(TAG, "esp_ota_begin succeeded");
@@ -267,6 +270,7 @@ static bool ota_update_task(std::string fn)
             else
             {
                 LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "received package is not fit len");
+                fclose(f);
                 return false;
             }
         }
@@ -274,6 +278,9 @@ static bool ota_update_task(std::string fn)
         err = esp_ota_write(update_handle, (const void *)ota_write_data, data_read);
         if (err != ESP_OK)
         {
+            LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_ota_write failed (" + string(esp_err_to_name(err)) + ")");
+            esp_ota_abort(update_handle);
+            fclose(f);
             return false;
         }
 

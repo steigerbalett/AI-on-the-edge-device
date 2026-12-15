@@ -280,7 +280,7 @@ bool publishSystemData(int qos) {
     sprintf(tmp_char, "%ld", (long)getUpTime());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "uptime", std::string(tmp_char), qos, retainFlag);
     
-    sprintf(tmp_char, "%lu", (long) getESPHeapSize());
+    sprintf(tmp_char, "%lu", (unsigned long) getESPHeapSize());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "freeMem", std::string(tmp_char), qos, retainFlag);
 
     // Internal RAM: free and largest block show leaks and fragmentation (PSRAM hides them in freeMem)

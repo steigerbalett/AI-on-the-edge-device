@@ -16,24 +16,6 @@ async function UpdateConfig(zw, _index, _enhance, _domainname) {
     await FileCopyOnServer("/img_tmp/ref_zw_org.jpg", namezw, _domainname);
 }
 
-function createReader(file) {
-     var image = new Image();
-
-     reader.onload = function(evt) {
-         var image = new Image();
-
-         image.onload = function(evt) {
-             var width = this.width;
-             var height = this.height;
-         };
-
-         image.src = evt.target.result;
-     };
-
-     reader.readAsDataURL(file);
- }
-
-
 function ZerlegeZeile(input, delimiter = " =\t\r") {
     var Output = Array(0);
 //          delimiter = " =,\t";
