@@ -1,3 +1,8 @@
+# [Unreleased]
+
+### Core Changes and Bug fixes
+- Build: component CMakeLists use `CMAKE_CURRENT_LIST_DIR` (ESP-IDF reads them first in CMake script mode, where `CMAKE_CURRENT_SOURCE_DIR` is not the component: the recursive source glob scanned the whole build machine and CMake ran out of memory on GitHub Actions), version file only generated in the real configure run, stale `dependencies.lock` (ESP-IDF 5.3.1) removed, mdns 1.16.0 (esp-protocols) and newest stb
+
 # [17.0.0] - 2026-12-15
 
 For a full list of changes see [Full list of changes](https://github.com/steigerbalett/AI-on-the-edge-device/compare/v16.1.0...v17.0.0)

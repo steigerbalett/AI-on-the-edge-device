@@ -3,7 +3,14 @@
 
 ##################################################################
 ##################################################################
+# ESP-IDF first reads every component CMakeLists.txt in CMake script mode to collect the
+# requirements (CMAKE_BUILD_EARLY_EXPANSION). There the current directory is not the project,
+# so CMAKE_CURRENT_SOURCE_DIR / CMAKE_SOURCE_DIR must not be used: a recursive glob of it
+# scanned the whole runner file system and CMake ran out of memory (GitHub Actions, exit 143).
+# The version file is only generated in the real configure run.
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 execute_process(COMMAND git log --pretty=format:'%h' -n 1
+                WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
                 OUTPUT_VARIABLE GIT_REV
                 ERROR_QUIET)
 
@@ -20,12 +27,15 @@ if ("${GIT_REV}" STREQUAL "")
 else()
     execute_process(
         COMMAND bash -c "git diff --quiet --exit-code || echo +"
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
         OUTPUT_VARIABLE GIT_DIFF)
     execute_process(
         COMMAND git describe --exact-match --tags
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
         OUTPUT_VARIABLE GIT_TAG ERROR_QUIET)
     execute_process(
         COMMAND git rev-parse --abbrev-ref HEAD
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
         OUTPUT_VARIABLE GIT_BRANCH)
 
     string(STRIP "${GIT_REV}" GIT_REV)
@@ -46,21 +56,22 @@ else() # Tag is set, ignore branch
     set(VERSION_HTML "Release: ${GIT_TAG} (Commit: ${GIT_REV}${GIT_DIFF})\n${GIT_REV}")
 endif()
 
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/version.cpp)
-    file(READ ${CMAKE_CURRENT_SOURCE_DIR}/version.cpp VERSION_)
+if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/version.cpp)
+    file(READ ${CMAKE_CURRENT_LIST_DIR}/version.cpp VERSION_)
 else()
     set(VERSION_ "")
 endif()
 
 if (NOT "${VERSION}" STREQUAL "${VERSION_}")
-    file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/version.cpp "${VERSION}")
-    file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/../sd-card/html/version.txt "${VERSION_HTML}")
+    file(WRITE ${CMAKE_CURRENT_LIST_DIR}/version.cpp "${VERSION}")
+    file(WRITE ${CMAKE_CURRENT_LIST_DIR}/../sd-card/html/version.txt "${VERSION_HTML}")
 endif()
+endif() # NOT CMAKE_BUILD_EARLY_EXPANSION
 #######################################################################
 #######################################################################
 
 
-FILE(GLOB_RECURSE app_sources ${CMAKE_SOURCE_DIR}/main/*.*)
+FILE(GLOB_RECURSE app_sources ${CMAKE_CURRENT_LIST_DIR}/*.*)
 
 # idf_component_register(SRCS ${app_sources})
 
