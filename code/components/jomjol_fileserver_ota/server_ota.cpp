@@ -9,12 +9,14 @@
 #include <esp_task_wdt.h>
 
 #include <string.h>
+#include <ctype.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_system.h"
 #include "esp_log.h"
 #include <esp_ota_ops.h>
 #include "esp_http_client.h"
+#include "esp_crt_bundle.h"
 #include "esp_flash_partitions.h"
 #include "esp_partition.h"
 #include <nvs.h>
@@ -40,6 +42,7 @@
 #include "ClassLogFile.h"
 
 #include "Helper.h"
+#include "psram.h"
 #include "statusled.h"
 #include "basic_auth.h"
 #include "../../include/defines.h"
@@ -385,6 +388,273 @@ void CheckOTAUpdate(void)
     }
 }
 
+/* Download of an update zip from the GitHub releases of this fork (System -> OTA Update).
+ * Only the release download URL of this repository is used, the client sends tag and file name,
+ * never a URL. The file is saved in /sdcard/firmware/, the Web UI then installs it with
+ * /ota?task=update&file=<name> like an uploaded file. */
+#define OTA_RELEASE_DOWNLOAD_URL "https://github.com/steigerbalett/AI-on-the-edge-device/releases/download/"
+#define OTA_DOWNLOAD_BUFSIZE 4096
+
+enum ota_download_state_t
+{
+    OTA_DL_IDLE = 0,
+    OTA_DL_RUNNING,
+    OTA_DL_DONE,
+    OTA_DL_ERROR
+};
+
+static volatile int ota_dl_state = OTA_DL_IDLE;
+static volatile int ota_dl_received = 0;
+static volatile int ota_dl_total = -1;
+static char ota_dl_tag[64] = "";
+static char ota_dl_file[100] = "";
+static char ota_dl_error[100] = "";
+
+static bool ota_download_name_valid(const std::string &value, bool allow_brackets)
+{
+    // No '/' is allowed, so ".." can not leave the folder. GitHub renames brackets in asset names to dots
+    if ((value.length() == 0) || (value.length() > 90) || (value[0] == '.'))
+    {
+        return false;
+    }
+
+    for (char ch : value)
+    {
+        if (isalnum((unsigned char)ch) || (ch == '.') || (ch == '-') || (ch == '_'))
+        {
+            continue;
+        }
+
+        if (allow_brackets && ((ch == '(') || (ch == ')')))
+        {
+            continue;
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+static std::string ota_download_url_encode(const std::string &value)
+{
+    std::string out;
+    char hex[4];
+
+    for (char ch : value)
+    {
+        if (isalnum((unsigned char)ch) || (ch == '.') || (ch == '-') || (ch == '_'))
+        {
+            out.push_back(ch);
+        }
+        else
+        {
+            snprintf(hex, sizeof(hex), "%%%02X", (unsigned char)ch);
+            out.append(hex);
+        }
+    }
+
+    return out;
+}
+
+static void ota_download_fail(const char *error)
+{
+    strlcpy(ota_dl_error, error, sizeof(ota_dl_error));
+    LogFile.WriteToFile(ESP_LOG_ERROR, TAG, std::string("Download of ") + ota_dl_file + " failed: " + error);
+    ota_dl_state = OTA_DL_ERROR;
+}
+
+static void task_ota_download(void *pvParameter)
+{
+    std::string url = std::string(OTA_RELEASE_DOWNLOAD_URL) + ota_download_url_encode(ota_dl_tag) + "/" + ota_download_url_encode(ota_dl_file);
+    std::string out = std::string("/sdcard/firmware/") + ota_dl_file;
+    char error[100] = "";
+
+    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Download update: " + url);
+
+    char *buf = (char *)malloc_psram_heap(std::string(TAG) + "->ota_download", OTA_DOWNLOAD_BUFSIZE, MALLOC_CAP_SPIRAM);
+    FILE *pfile = fopen(out.c_str(), "wb");
+
+    esp_http_client_config_t config = {};
+    config.url = url.c_str();
+    config.crt_bundle_attach = esp_crt_bundle_attach;
+    config.timeout_ms = 20000;
+    config.buffer_size = 4096;    // the redirect to the asset host has a long Location header
+    config.buffer_size_tx = 4096; // and the redirected request a long URL
+    config.user_agent = "AI-on-the-edge-device";
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+
+    if ((buf == NULL) || (pfile == NULL) || (client == NULL))
+    {
+        snprintf(error, sizeof(error), "%s", (pfile == NULL) ? "Can not create the file on the SD card" : "Out of memory");
+    }
+    else
+    {
+        int status = 0;
+
+        for (int redirects = 0; redirects <= 5; redirects++)
+        {
+            esp_err_t err = esp_http_client_open(client, 0);
+            if (err != ESP_OK)
+            {
+                snprintf(error, sizeof(error), "Connection failed (%s)", esp_err_to_name(err));
+                break;
+            }
+
+            int64_t content_length = esp_http_client_fetch_headers(client);
+            status = esp_http_client_get_status_code(client);
+
+            if ((status == 301) || (status == 302) || (status == 303) || (status == 307) || (status == 308))
+            {
+                // github.com answers with a redirect to the asset host
+                err = esp_http_client_set_redirection(client);
+                esp_http_client_close(client);
+                if (err != ESP_OK)
+                {
+                    snprintf(error, sizeof(error), "Redirect failed (%s)", esp_err_to_name(err));
+                    break;
+                }
+                continue;
+            }
+
+            if (status != 200)
+            {
+                snprintf(error, sizeof(error), "HTTP status %d", status);
+                break;
+            }
+
+            ota_dl_total = (content_length > 0) ? (int)content_length : -1;
+
+            while (true)
+            {
+                int len = esp_http_client_read(client, buf, OTA_DOWNLOAD_BUFSIZE);
+                if (len < 0)
+                {
+                    snprintf(error, sizeof(error), "Connection lost after %d bytes", ota_dl_received);
+                    break;
+                }
+
+                if (len == 0)
+                {
+                    if (!esp_http_client_is_complete_data_received(client))
+                    {
+                        snprintf(error, sizeof(error), "Download incomplete (%d bytes)", ota_dl_received);
+                    }
+                    break;
+                }
+
+                if (fwrite(buf, 1, len, pfile) != (size_t)len)
+                {
+                    snprintf(error, sizeof(error), "Write to the SD card failed (card full?)");
+                    break;
+                }
+
+                ota_dl_received += len;
+            }
+            break;
+        }
+
+        if ((error[0] == '\0') && (status != 200))
+        {
+            snprintf(error, sizeof(error), "Too many redirects");
+        }
+    }
+
+    if (client != NULL)
+    {
+        esp_http_client_close(client);
+        esp_http_client_cleanup(client);
+    }
+
+    if (pfile != NULL)
+    {
+        fclose(pfile);
+    }
+
+    if (buf != NULL)
+    {
+        free_psram_heap(std::string(TAG) + "->ota_download", buf);
+    }
+
+    if ((error[0] == '\0') && (ota_dl_total > 0) && (ota_dl_received != ota_dl_total))
+    {
+        snprintf(error, sizeof(error), "Size mismatch (%d of %d bytes)", ota_dl_received, ota_dl_total);
+    }
+
+    if (error[0] != '\0')
+    {
+        unlink(out.c_str());
+        ota_download_fail(error);
+    }
+    else
+    {
+        LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Download done: " + out + " (" + std::to_string(ota_dl_received) + " bytes)");
+        ota_dl_state = OTA_DL_DONE;
+    }
+
+    vTaskDelete(NULL);
+}
+
+static esp_err_t ota_download_status(httpd_req_t *req)
+{
+    static const char *states[] = {"idle", "running", "done", "error"};
+    std::string json = std::string("{\"state\":\"") + states[ota_dl_state] + "\"" +
+                       ",\"received\":" + std::to_string(ota_dl_received) +
+                       ",\"total\":" + std::to_string(ota_dl_total) +
+                       ",\"file\":\"" + ota_dl_file + "\"" +
+                       ",\"error\":\"" + ota_dl_error + "\"}";
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, json.c_str(), json.length());
+}
+
+static esp_err_t ota_download_start(httpd_req_t *req, const char *query)
+{
+    char value[100];
+    std::string tag, file;
+
+    if (httpd_query_key_value(query, "tag", value, sizeof(value)) == ESP_OK)
+    {
+        tag = UrlDecode(value);
+    }
+
+    if (httpd_query_key_value(query, "file", value, sizeof(value)) == ESP_OK)
+    {
+        file = UrlDecode(value);
+    }
+
+    if (!ota_download_name_valid(tag, false) || (tag.length() >= sizeof(ota_dl_tag)) ||
+        !ota_download_name_valid(file, true) || (file.rfind("AI-on-the-edge-device__update__", 0) != 0) ||
+        (toUpper(getFileType(file)) != "ZIP"))
+    {
+        httpd_resp_set_status(req, HTTPD_400);
+        return httpd_resp_sendstr(req, "Download refused - only the update zip of a release of this fork can be downloaded");
+    }
+
+    if (ota_dl_state == OTA_DL_RUNNING)
+    {
+        httpd_resp_set_status(req, "409 Conflict");
+        return httpd_resp_sendstr(req, "A download is already running");
+    }
+
+    strlcpy(ota_dl_tag, tag.c_str(), sizeof(ota_dl_tag));
+    strlcpy(ota_dl_file, file.c_str(), sizeof(ota_dl_file));
+    ota_dl_error[0] = '\0';
+    ota_dl_received = 0;
+    ota_dl_total = -1;
+    ota_dl_state = OTA_DL_RUNNING;
+
+    if (xTaskCreate(&task_ota_download, "task_ota_download", 10 * 1024, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS)
+    {
+        ota_download_fail("Can not create the download task (out of memory)");
+        httpd_resp_set_status(req, HTTPD_500);
+        return httpd_resp_sendstr(req, ota_dl_error);
+    }
+
+    return httpd_resp_sendstr(req, "download started");
+}
+
 esp_err_t handler_ota_update(httpd_req_t *req)
 {
 #ifdef DEBUG_DETAIL_ON
@@ -392,14 +662,14 @@ esp_err_t handler_ota_update(httpd_req_t *req)
 #endif
 
     LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "handler_ota_update");
-    char _query[200];
+    char _query[300];
     char _filename[100];
     char _valuechar[30];
     std::string fn = "/sdcard/firmware/";
     bool _file_del = false;
     std::string _task = "";
 
-    if (httpd_req_get_url_query_str(req, _query, 200) == ESP_OK)
+    if (httpd_req_get_url_query_str(req, _query, sizeof(_query)) == ESP_OK)
     {
         ESP_LOGD(TAG, "Query: %s", _query);
 
@@ -425,6 +695,16 @@ esp_err_t handler_ota_update(httpd_req_t *req)
             _file_del = true;
             ESP_LOGD(TAG, "Delete Default File: %s", fn.c_str());
         }
+    }
+
+    if (_task.compare("download") == 0)
+    {
+        return ota_download_start(req, _query);
+    }
+
+    if (_task.compare("downloadstatus") == 0)
+    {
+        return ota_download_status(req);
     }
 
     if (_task.compare("emptyfirmwaredir") == 0)

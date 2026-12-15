@@ -23,6 +23,32 @@
             width: 205px;
             font-size: 16px;
         }
+
+        #release_table {
+            border-collapse: collapse;
+            margin: 8px 0px;
+        }
+
+        #release_table th, #release_table td {
+            border: 1px solid #ccc;
+            padding: 4px 8px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        #release_table th {
+            background-color: #eee;
+        }
+
+        .release_new {
+            color: #080;
+            font-weight: bold;
+        }
+
+        .release_button {
+            padding: 3px 8px;
+            font-size: 14px;
+        }
     </style>
 
     <link href="firework.css?v=$COMMIT_HASH" rel="stylesheet">
@@ -36,6 +62,20 @@
     <h2>OTA Update</h2>
     <p>Check the <a href="https://github.com/steigerbalett/AI-on-the-edge-device/releases" target=_blank>Release Page</a> to see if there is an update available. </p>
     <p>To get notified about new releases, open the <a href="https://github.com/steigerbalett/AI-on-the-edge-device" target=_blank>repository</a> on GitHub and choose <i>Watch &rarr; Custom &rarr; Releases</i>.</p>
+
+    <h3>Update from GitHub</h3>
+    <p id="installed_version">Installed version: ...</p>
+    <p>
+        <button class="button" id="check_updates_button" type="button" onclick="checkForUpdates()">Check for updates</button>
+        <label><input type="checkbox" id="show_betas" onchange="saveBetaSetting(); checkForUpdates()"> Show beta versions</label>
+    </p>
+    <p id="update_check_status"></p>
+    <table id="release_table" style="display:none">
+        <thead><tr><th>Version</th><th>Type</th><th>Date</th><th>Status</th><th>Update</th></tr></thead>
+        <tbody id="release_list"></tbody>
+    </table>
+    <p style="font-size:0.9em">The list comes directly from GitHub (your browser needs internet access). <i>Install via OTA</i> lets the device
+        download the update zip from GitHub and install it. <i>Download</i> saves the zip on your computer, you can then install it below.</p>
 
     <h3>Update</h3>
     <p>On the <a href="https://github.com/steigerbalett/AI-on-the-edge-device/releases" target=_blank>Release Page</a>, pick the <i><span style="font-family:monospace">AI-on-the-edge-device__update__*.zip</span></i> file!</p>
@@ -199,7 +239,7 @@
         }
 
 
-        function extract() {
+        function extract(fileName) {
             var xhttp = new XMLHttpRequest();
             /* first delete the old firmware */
             xhttp.onreadystatechange = function() {
@@ -248,9 +288,11 @@
                 }
             };
 
-            var file_name = document.getElementById("file_selector").value;
-            filePath = file_name.split(/[\\\/]/).pop();
-            var url = domainname + "/ota?task=update&file=" + filePath;
+            if (typeof fileName !== "string") {
+                var file_name = document.getElementById("file_selector").value;
+                fileName = file_name.split(/[\\\/]/).pop();
+            }
+            var url = domainname + "/ota?task=update&file=" + encodeURIComponent(fileName);
             xhttp.open("GET", url, true);
             xhttp.send();
         }
@@ -337,6 +379,250 @@
             firework.launch('Upload aborted!', 'danger', 30000);
             document.getElementById("file_selector").disabled = false;
         }
+
+
+        /* ---------- Update check against the GitHub releases of this fork ---------- */
+        var GITHUB_REPO = "steigerbalett/AI-on-the-edge-device";
+        var GITHUB_API = "https://api.github.com/repos/" + GITHUB_REPO;
+        var UPDATE_ZIP_PATTERN = /^AI-on-the-edge-device__update__.*\.zip$/i;
+        var device = {version: "", tag: "", revision: "", buildTime: ""};
+        var downloadTimer = null;
+
+
+        function deviceInfo(type) {
+            return fetch(domainname + "/info?type=" + type + "&" + Math.random())
+                .then(r => r.ok ? r.text() : "")
+                .then(t => t.trim())
+                .catch(() => "");
+        }
+
+
+        function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+        }
+
+
+        function saveBetaSetting() {
+            try {
+                localStorage.setItem("aiOnTheEdgeShowBetas", _("show_betas").checked ? "1" : "0");
+            } catch (e) {}
+        }
+
+
+        function loadBetaSetting() {
+            var stored = null;
+            try {
+                stored = localStorage.getItem("aiOnTheEdgeShowBetas");
+            } catch (e) {}
+            // Default: betas are shown when the device runs a beta
+            _("show_betas").checked = (stored === null) ? /-beta\./i.test(device.tag) : (stored === "1");
+        }
+
+
+        function readDeviceVersion() {
+            return Promise.all([deviceInfo("FirmwareVersion"), deviceInfo("GitTag"), deviceInfo("GitRevision"), deviceInfo("BuildTime")])
+                .then(v => {
+                    device.version = v[0];
+                    device.tag = v[1];
+                    device.revision = (v[2].match(/^[0-9a-f]{7,40}/i) || [""])[0];
+                    device.buildTime = v[3];
+                    _("installed_version").innerHTML = "Installed version: <b>" + escapeHtml(device.version || "unknown") + "</b>";
+                });
+        }
+
+
+        /* ahead = the release is newer than the installed firmware, identical = installed,
+         * behind = older, diverged = other branch. Without the commit, compare the dates. */
+        function compareWithDevice(release) {
+            if (device.tag && release.tag_name === device.tag) {
+                return Promise.resolve("identical");
+            }
+
+            var fallback = function() {
+                var built = Date.parse(device.buildTime);
+                if (isNaN(built)) {
+                    return "unknown";
+                }
+                return (Date.parse(release.published_at) > built) ? "ahead" : "behind";
+            };
+
+            if (!device.revision) {
+                return Promise.resolve(fallback());
+            }
+
+            return fetch(GITHUB_API + "/compare/" + device.revision + "..." + encodeURIComponent(release.tag_name))
+                .then(r => r.ok ? r.json() : null)
+                .then(j => (j && j.status) ? j.status : fallback())
+                .catch(() => fallback());
+        }
+
+
+        function statusText(status) {
+            switch (status) {
+                case "ahead": return '<span class="release_new">New</span>';
+                case "identical": return "Installed";
+                case "behind": return "Older";
+                case "diverged": return "Other branch";
+                default: return "?";
+            }
+        }
+
+
+        function checkForUpdates() {
+            _("check_updates_button").disabled = true;
+            _("update_check_status").innerHTML = "Checking GitHub for new versions...";
+
+            fetch(GITHUB_API + "/releases?per_page=30", {headers: {"Accept": "application/vnd.github+json"}})
+                .then(r => {
+                    if (r.status == 403 || r.status == 429) {
+                        throw new Error("GitHub allows only 60 requests per hour without login, please try again later");
+                    }
+                    if (!r.ok) {
+                        throw new Error("GitHub answered with HTTP " + r.status);
+                    }
+                    return r.json();
+                })
+                .then(releases => {
+                    var showBetas = _("show_betas").checked;
+                    var list = releases.filter(r => !r.draft && (showBetas || !r.prerelease)).map(r => {
+                        r.updateZip = (r.assets || []).find(a => UPDATE_ZIP_PATTERN.test(a.name));
+                        return r;
+                    }).filter(r => r.updateZip);
+
+                    // The newest release and, if wanted, the newest beta (only when newer than that release)
+                    var shown = [];
+                    var stable = list.find(r => !r.prerelease);
+                    var beta = list.find(r => r.prerelease);
+                    if (stable) {
+                        shown.push(stable);
+                    }
+                    if (beta && (!stable || Date.parse(beta.published_at) > Date.parse(stable.published_at))) {
+                        shown.unshift(beta);
+                    }
+
+                    return Promise.all(shown.map(r => compareWithDevice(r).then(status => { r.status = status; return r; })));
+                })
+                .then(shown => {
+                    renderReleases(shown);
+                    var newer = shown.filter(r => r.status === "ahead");
+                    if (shown.length == 0) {
+                        _("update_check_status").innerHTML = 'No published release found. Drafts are not visible, see the <a href="https://github.com/' + GITHUB_REPO + '/releases" target=_blank>Release Page</a>.';
+                    }
+                    else if (newer.length > 0) {
+                        _("update_check_status").innerHTML = '<span class="release_new">A new version is available!</span>';
+                    }
+                    else {
+                        _("update_check_status").innerHTML = "Your device is up to date.";
+                    }
+                })
+                .catch(e => {
+                    _("update_check_status").innerHTML = "Update check failed: " + escapeHtml(e.message) +
+                        '. Check the <a href="https://github.com/' + GITHUB_REPO + '/releases" target=_blank>Release Page</a> manually.';
+                })
+                .finally(() => {
+                    _("check_updates_button").disabled = false;
+                });
+        }
+
+
+        function renderReleases(shown) {
+            var rows = "";
+            shown.forEach(function(r, i) {
+                rows += "<tr>" +
+                    '<td><a href="' + escapeHtml(r.html_url) + '" target=_blank>' + escapeHtml(r.name || r.tag_name) + "</a></td>" +
+                    "<td>" + (r.prerelease ? "Beta" : "Release") + "</td>" +
+                    "<td>" + escapeHtml((r.published_at || "").substring(0, 10)) + "</td>" +
+                    "<td>" + statusText(r.status) + "</td>" +
+                    '<td><a class="release_button" href="' + escapeHtml(r.updateZip.browser_download_url) + '">Download</a> ' +
+                    '<button class="release_button" type="button" data-release="' + i + '">Install via OTA</button></td>' +
+                    "</tr>";
+            });
+            _("release_list").innerHTML = rows;
+            _("release_table").style.display = shown.length ? "" : "none";
+
+            document.querySelectorAll("#release_list button[data-release]").forEach(function(button) {
+                button.onclick = function() {
+                    installFromGitHub(shown[parseInt(button.getAttribute("data-release"))]);
+                };
+            });
+        }
+
+
+        function setOtaControlsDisabled(disabled) {
+            document.querySelectorAll("#release_list button, #check_updates_button, #file_selector").forEach(e => { e.disabled = disabled; });
+            _("start_OTA_button").disabled = true;
+        }
+
+
+        function installFromGitHub(release) {
+            var file = release.updateZip.name;
+            var text = "Install " + (release.name || release.tag_name) + "?";
+            if (release.status === "behind" || release.status === "identical") {
+                text += "\n\nThis version is not newer than the installed one.";
+            }
+            if (!confirm(text + "\n\nThe device downloads the update from GitHub, installs it and reboots.")) {
+                return;
+            }
+
+            setOtaControlsDisabled(true);
+            _("status").innerText = "Status: Preparing device...";
+
+            fetch(domainname + "/ota?task=emptyfirmwaredir")
+                .then(r => { if (!r.ok) throw new Error("Preparing the device failed (HTTP " + r.status + ")"); })
+                .then(() => fetch(domainname + "/ota?task=download&tag=" + encodeURIComponent(release.tag_name) + "&file=" + encodeURIComponent(file)))
+                .then(r => r.text().then(t => {
+                    if (!r.ok || !t.startsWith("download started")) {
+                        // Older firmware does not know the download task
+                        throw new Error(t.startsWith("ota without parameter") ?
+                            "The installed firmware can not download updates yet. Use Download and install the zip below" : t);
+                    }
+                }))
+                .then(() => {
+                    _("status").innerText = "Status: Device downloads the update from GitHub...";
+                    downloadTimer = setInterval(function() { pollDownload(file, release.updateZip.size); }, 1000);
+                })
+                .catch(e => downloadFailed(e.message));
+        }
+
+
+        function pollDownload(file, size) {
+            fetch(domainname + "/ota?task=downloadstatus&" + Math.random())
+                .then(r => r.json())
+                .then(s => {
+                    var total = (s.total > 0) ? s.total : size;
+                    if (total > 0) {
+                        _("progressBar").value = Math.round(s.received * 100 / total);
+                        _("loaded_n_total").innerHTML = "Downloaded " + (s.received / 1024 / 1024).toFixed(2) + " MB of " + (total / 1024 / 1024).toFixed(2) + " MB";
+                    }
+
+                    if (s.state === "done") {
+                        clearInterval(downloadTimer);
+                        _("progressBar").value = 0;
+                        _("loaded_n_total").innerHTML = "";
+                        _("status").innerText = "Status: Download completed, installing it...";
+                        extract(file);
+                    }
+                    else if (s.state === "error" || s.state === "idle") {
+                        clearInterval(downloadTimer);
+                        downloadFailed(s.error || "Download was not started");
+                    }
+                })
+                .catch(() => { /* busy device, try again with the next poll */ });
+        }
+
+
+        function downloadFailed(message) {
+            _("status").innerText = "Status: Download failed";
+            _("loaded_n_total").innerHTML = "";
+            firework.launch("Download failed: " + message, 'danger', 30000);
+            setOtaControlsDisabled(false);
+        }
+
+
+        readDeviceVersion().then(() => {
+            loadBetaSetting();
+            checkForUpdates();
+        });
     </script>
 </body>
 </html>

@@ -294,9 +294,16 @@ The boot log can be read with any serial monitor at 115200 baud, e.g. the consol
 <br>
 
 ## Flashing the SD Card 💾
-The SD card can be set up automatically after the firmware is installed. See the [documentation](https://jomjol.github.io/AI-on-the-edge-device-docs/Installation/#remote-setup-using-the-built-in-access-point) for details. For this to work, the SD card must be FAT formatted (which is the default on a new SD card).
+The SD card holds the Web UI, the models and the configuration, the device does not work without it. It is prepared on a PC:
 
-Alternatively, the SD card can still be set up manually. See the [documentation](https://jomjol.github.io/AI-on-the-edge-device-docs/Installation/#3-sd-card) for details.
+1. Use a microSD card with up to 32 GB and format it with **FAT32** (Windows: *Format* → *FAT32*; for cards larger than 32 GB use a tool like *guiformat* or the *SD Card Formatter*, exFAT is not supported).
+2. Download `AI-on-the-edge-device__sd-karte-komplett__<version>.zip` from the [Releases page](https://github.com/steigerbalett/AI-on-the-edge-device/releases) and unpack it **directly into the root folder** of the card. The card must then contain the folders `config`, `html`, `log`, ... and the file `wlan.ini` at the top level, not inside another folder.
+3. Enter your WLAN in `wlan.ini` (`ssid = "..."`, `password = "..."`, optional `hostname = "..."`) and save it.
+4. Insert the card into the ESP32-CAM and power it. The device connects to the WLAN, its IP address can be found in your router. Open it in the browser and run the initial setup (reference image, alignment marks, ROIs), see the [documentation](https://jomjol.github.io/AI-on-the-edge-device-docs/initial-setup/).
+
+**WLAN setup without editing `wlan.ini`:** if `wlan.ini` is missing or `ssid` is empty, the device opens the access point **`AI-on-the-Edge`** (no password). Connect your phone or laptop to it, the setup page opens by itself (otherwise open `http://192.168.4.1`). Enter SSID, password and optionally a hostname, the device writes `wlan.ini` and restarts. The access point only sets up the WLAN, the rest of the SD card content has to be copied as described above.
+
+Later updates of the Web UI and the models are part of the update zip (*System → OTA Update*), the SD card does not have to be removed again.
 
 ---
 

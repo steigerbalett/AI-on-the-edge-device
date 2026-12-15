@@ -1,6 +1,8 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- OTA update: *System → OTA Update* checks the GitHub releases of this fork (newest release, optionally the newest beta) and compares them with the installed firmware. New versions can be downloaded (*Download*) or installed directly (*Install via OTA*: the device loads the update zip itself over HTTPS from `github.com/steigerbalett/AI-on-the-edge-device/releases/download/...`, only update zips of this repository, then installs it like an uploaded file). New `/ota?task=download&tag=<tag>&file=<zip>` and `/ota?task=downloadstatus`; HTTPS in the HTTP client enabled with the common root certificate bundle
+- README: SD card section rewritten (prepare the card on a PC from the `sd-karte-komplett` zip; the access point `AI-on-the-Edge` only sets up the WLAN), the link to the remote setup of the upstream documentation did not apply to this fork
 - Build: `html/version.txt` is written to the right folder again (missing since the CMake fix, the device then stopped the flow at boot: "Folder/file check: File /html/version.txt not found"); the workflows fail if it is missing
 - Web UI: dark mode (System → Theme: Auto / Dark / Light, Auto follows the operating system; camera images, ROI previews and pictures keep their real colors), also on the file server and recognition pages
 - Fixes: OTA update closes the firmware file and aborts the OTA handle on every error (the open file handle leaked and a retry could fail), web UI version/hostname requests logged a wrong variable on HTTP errors (ReferenceError, "NaN" never set), graph showed a ReferenceError instead of "No data available", overview tables got `style="undefined"`, unused `createReader()`/`ipInput.min.css` removed
