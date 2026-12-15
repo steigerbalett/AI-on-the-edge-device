@@ -1,7 +1,12 @@
 # Parameter `LeakDetection`
 Default Value: `false`
 
-Warns about a probable leak (dripping tap, running toilet, leaking pipe): the leak source ROI has been moving continuously for `LeakTime` hours without a standstill of at least `LeakStillTime` minutes. Normal consumption has pauses (e.g. at night), a leak does not.
+Warns about a probable leak (dripping tap, running toilet, leaking pipe). A leak is reported if
+
+1. the leak source ROI has been moving continuously for `LeakTime` hours, without a standstill of at least `LeakStillTime` minutes, and
+2. at least half of this time the meter moved at a small flow (rate of the value up to `LeakMaxRate`).
+
+Normal consumption has pauses (e.g. at night), a leak does not. Long regular consumption without pauses (garden, washing) has a large flow and is not reported, see `LeakMaxRate`.
 
 A suspected leak is reported:
 

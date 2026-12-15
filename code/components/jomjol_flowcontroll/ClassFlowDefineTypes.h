@@ -92,14 +92,16 @@ struct NumberPost {
 
     // Leak detection: the source ROI moves continuously (no standstill of LeakStillTime) for LeakTime
     bool LeakDetection;         // setting <NUMBER>.LeakDetection
-    string LeakSource;          // setting <NUMBER>.LeakSource: ROI "number.roi" or "roi"; empty = finest ROI of this number
+    string LeakSource;          // setting <NUMBER>.LeakSource: ROI "number.roi" or "roi"; "auto" or empty = finest ROI of this number
     bool LeakPixel;             // setting <NUMBER>.LeakMode = pixel: compare the ROI image with the previous round
     float LeakTime;             // setting <NUMBER>.LeakTime in hours
     float LeakStillTime;        // setting <NUMBER>.LeakStillTime in minutes
+    float LeakMaxRate;          // setting <NUMBER>.LeakMaxRate: flow (value units / minute) up to which a movement counts as leak flow
     bool Leak = false;          // state: leak suspected
     int64_t leakMovingSinceUs = 0;  // state: start of the current movement without standstill (0 = standing still)
     int64_t leakLastMoveUs = 0;     // state: last detected movement
     int64_t leakLastCheckUs = 0;    // state: last evaluation (the standstill must be longer than the round interval)
+    int64_t leakLowFlowUs = 0;      // state: time with movement at a small flow (<= LeakMaxRate) since leakMovingSinceUs
     float leakAnchor = -1;          // state: reading at the last detected movement (LeakMode = value)
     string leakSourceName;          // state: ROI used (for log and web UI)
 

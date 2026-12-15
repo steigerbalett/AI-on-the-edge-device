@@ -81,6 +81,7 @@ string ClassFlowPostProcessing::getJsonFromNumber(int i, std::string _lineend) {
     if (NUMBERS[i]->LeakDetection) {
         json += "    \"leak\": " + std::string(NUMBERS[i]->Leak ? "true" : "false") + "," + _lineend;
         json += "    \"leak_moving_hours\": " + RundeOutput(getLeakMovingHours(NUMBERS[i]), 1) + "," + _lineend;
+        json += "    \"leak_low_flow_hours\": " + RundeOutput(getLeakLowFlowHours(NUMBERS[i]), 1) + "," + _lineend;
     }
 
     json += "    \"timestamp\": \"" + NUMBERS[i]->timeStamp + "\"" + _lineend;
@@ -671,10 +672,11 @@ void ClassFlowPostProcessing::SetNumberParameterDefaults(NumberPost *_number) {
     _number->ContinuousLastDigit = false;
     _number->ChangeRateThreshold = 1;   // 2 held back real changes of up to 2 steps of the last digit
     _number->LeakDetection = false;
-    _number->LeakSource = "";
+    _number->LeakSource = "auto";
     _number->LeakPixel = false;
     _number->LeakTime = 6;              // hours
     _number->LeakStillTime = 15;        // minutes
+    _number->LeakMaxRate = 0.002;       // value units per minute (m³: 2 l/min)
 }
 
 /* <NUMBER>.LeakDetection / LeakSource / LeakMode / LeakTime / LeakStillTime */
@@ -710,6 +712,9 @@ void ClassFlowPostProcessing::handleLeakParameter(string _decsep, string _param,
         else if ((_param == "LEAKSTILLTIME") && isStringNumeric(_value) && (std::stof(_value) > 0)) {
             NUMBERS[j]->LeakStillTime = std::stof(_value);
         }
+        else if ((_param == "LEAKMAXRATE") && isStringNumeric(_value) && (std::stof(_value) > 0)) {
+            NUMBERS[j]->LeakMaxRate = std::stof(_value);
+        }
     }
 }
 
@@ -718,7 +723,7 @@ void ClassFlowPostProcessing::handleLeakParameter(string _decsep, string _param,
 roi* ClassFlowPostProcessing::LeakSourceROI(NumberPost *_number, bool *_analog) {
     roi *r = NULL;
 
-    if (_number->LeakSource.length() > 0) {
+    if (_number->LeakSource.length() > 0 && toUpper(_number->LeakSource) != "AUTO") {
         if (flowAnalog && (r = flowAnalog->FindROI(_number->LeakSource)) != NULL) {
             *_analog = true;
             return r;
@@ -741,10 +746,15 @@ roi* ClassFlowPostProcessing::LeakSourceROI(NumberPost *_number, bool *_analog) 
     return NULL;
 }
 
-/* Leak detection, once per round: a leak is suspected if the source ROI moved continuously, without a standstill
-   of at least LeakStillTime, for LeakTime. Normal consumption has pauses (night), a dripping tap or a running
-   toilet does not. LeakMode value: the reading of the ROI changed by at least 0.2 (a digit of a class11 model by 1)
-   since the last detected movement. LeakMode pixel: the ROI image differs from the previous round (turning star). */
+/* Leak detection, once per round. A leak is suspected if
+   1. the source ROI moved continuously, without a standstill of at least LeakStillTime, for LeakTime, and
+   2. at least half of this time the meter moved at a small flow (rate of the value <= LeakMaxRate).
+   Normal consumption has pauses (night), a dripping tap or a running toilet does not. Condition 2 tells a leak
+   from long regular consumption (garden, washing): that moves the source too, but with a large flow. A tap opened
+   while a leak runs does not reset the detection, its time only does not count as leak flow.
+   LeakMode value: the reading of the ROI changed by at least 0.2 (a digit of a class11 model by 1) since the last
+   detected movement. LeakMode pixel: the ROI image differs from the previous round (turning star; it shows only
+   that something flows, the amount comes from the value of the number). */
 void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
     if (!_number->LeakDetection) {
         _number->Leak = false;
@@ -800,32 +810,57 @@ void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
 
     // a standstill must be longer than the time between two rounds, otherwise every round would look like one
     int64_t still = (int64_t)(_number->LeakStillTime * 60e6);
+    int64_t roundTime = 0;
     if (_number->leakLastCheckUs > 0) {
-        still = std::max(still, (int64_t)(2.5 * (now - _number->leakLastCheckUs)));
+        roundTime = now - _number->leakLastCheckUs;
+        still = std::max(still, (int64_t)(2.5 * roundTime));
     }
     _number->leakLastCheckUs = now;
 
+    // flow of this round from the value of the number (unknown if the round gave no valid value)
+    bool rateKnown = (_number->ReturnRateValue.length() > 0);
+    bool smallFlow = rateKnown && (fabs(_number->FlowRateAct) <= _number->LeakMaxRate);
+
     if (moved) {
         if (_number->leakMovingSinceUs == 0 || (now - _number->leakLastMoveUs) > still) {
-            _number->leakMovingSinceUs = now;
+            _number->leakMovingSinceUs = now;   // new movement after a standstill
+            _number->leakLowFlowUs = 0;
         }
         _number->leakLastMoveUs = now;
     }
     else if (_number->leakMovingSinceUs != 0 && (now - _number->leakLastMoveUs) > still) {
         _number->leakMovingSinceUs = 0;     // standstill
+        _number->leakLowFlowUs = 0;
     }
 
-    bool leak = (_number->leakMovingSinceUs != 0) && ((now - _number->leakMovingSinceUs) >= (int64_t)(_number->LeakTime * 3600e6));
+    // rounds inside a movement phase with a small flow count as leak flow (also rounds between two detected
+    // movements of a slowly moving pointer), rounds with a large flow (regular consumption) do not
+    if (_number->leakMovingSinceUs != 0 && _number->leakMovingSinceUs != now && smallFlow) {
+        _number->leakLowFlowUs += roundTime;
+    }
+
+    int64_t leakTime = (int64_t)(_number->LeakTime * 3600e6);
+    bool leak = (_number->leakMovingSinceUs != 0) && ((now - _number->leakMovingSinceUs) >= leakTime) &&
+                (_number->leakLowFlowUs >= leakTime / 2);
 
     if (leak && !_number->Leak) {
         LogFile.WriteToFile(ESP_LOG_WARN, TAG, _number->name + ": LEAK suspected - " + source + " has been moving for " +
                             RundeOutput((now - _number->leakMovingSinceUs) / 3600e6, 1) + " h without a standstill of " +
-                            RundeOutput(_number->LeakStillTime, 0) + " min");
+                            RundeOutput(_number->LeakStillTime, 0) + " min, " + RundeOutput(_number->leakLowFlowUs / 3600e6, 1) +
+                            " h of it at a small flow");
     }
     else if (!leak && _number->Leak) {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, _number->name + ": leak warning cleared, " + source + " is standing still");
     }
     _number->Leak = leak;
+}
+
+/* Hours with movement at a small flow since the last standstill */
+float ClassFlowPostProcessing::getLeakLowFlowHours(NumberPost *_number) {
+    if (!_number->LeakDetection || _number->leakMovingSinceUs == 0) {
+        return 0;
+    }
+    return _number->leakLowFlowUs / 3600e6;
 }
 
 /* Hours of continuous movement of the leak source (0 = standing still), for the web UI and MQTT json */

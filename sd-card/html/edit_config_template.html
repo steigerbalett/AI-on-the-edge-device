@@ -1076,7 +1076,7 @@
                 <label><class id="PostProcessing_LeakSource_text" style="color:black;">Leak Source ROI</class></label>
             </td>
             <td>
-                <input type="text" id="PostProcessing_LeakSource_value1" size="13" placeholder="finest ROI" pattern="[A-Za-z0-9_\-]*(\.[A-Za-z0-9_\-]+)?">
+                <input type="text" id="PostProcessing_LeakSource_value1" size="13" placeholder="auto" pattern="[A-Za-z0-9_\-]*(\.[A-Za-z0-9_\-]+)?">
             </td>
             <td>$TOOLTIP_PostProcessing_NUMBER.LeakSource</td>
         </tr>
@@ -1112,6 +1112,16 @@
                 <input required type="number" id="PostProcessing_LeakStillTime_value1" size="13" min="1" max="720" step="1" value="15"> min
             </td>
             <td>$TOOLTIP_PostProcessing_NUMBER.LeakStillTime</td>
+        </tr>
+
+        <tr>
+            <td class="indent2">
+                <label><class id="PostProcessing_LeakMaxRate_text" style="color:black;">Leak Maximum Flow</class></label>
+            </td>
+            <td>
+                <input required type="number" id="PostProcessing_LeakMaxRate_value1" size="13" min="0" step="any" value="0.002"> Unit/min
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakMaxRate</td>
         </tr>
         <!-------------
         <tr>
@@ -2003,6 +2013,7 @@ function UpdateInputIndividual(sel) {
         ReadParameter(param, "PostProcessing", "LeakMode", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakTime", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakMaxRate", false, NUNBERSAkt);
         // ReadParameter(param, "PostProcessing", "IgnoreAllNaN", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "AllowNegativeRates", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "CheckDigitIncreaseConsistency", false, NUNBERSAkt);
@@ -2030,6 +2041,7 @@ function UpdateInputIndividual(sel) {
     WriteParameter(param, category, "PostProcessing", "LeakMode", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakTime", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakMaxRate", false, NUNBERSAkt);
     // WriteParameter(param, category, "PostProcessing", "IgnoreAllNaN", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "AllowNegativeRates", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "CheckDigitIncreaseConsistency", false, NUNBERSAkt);

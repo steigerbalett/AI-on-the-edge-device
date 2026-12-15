@@ -1192,6 +1192,7 @@ string ClassFlowControll::getROIJson()
                 numbers += ",\"leak\":" + string((*list)[i]->Leak ? "true" : "false") +
                            ",\"leakSource\":\"" + jsonEscape((*list)[i]->leakSourceName) + "\"" +
                            ",\"leakMovingHours\":" + RundeOutput(flowpostprocessing->getLeakMovingHours((*list)[i]), 1) +
+                           ",\"leakLowFlowHours\":" + RundeOutput(flowpostprocessing->getLeakLowFlowHours((*list)[i]), 1) +
                            ",\"leakTime\":" + RundeOutput((*list)[i]->LeakTime, 1);
             }
             numbers += "}";

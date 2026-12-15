@@ -254,10 +254,11 @@
 				var name = (n.name == "default" || numbers.length == 1) ? "" : SvgEscape(n.name) + ": ";
 				if (n.leak) {
 					out += '<div style="color:#c00; font-weight:bold">' + name + "LEAK SUSPECTED - " + SvgEscape(n.leakSource) +
-						" has been moving for " + n.leakMovingHours + " h without a standstill</div>";
+						" has been moving for " + n.leakMovingHours + " h without a standstill, " + n.leakLowFlowHours + " h of it at a small flow</div>";
 				}
 				else if (n.leakMovingHours > 0) {
-					out += "<div>" + name + "No leak (" + SvgEscape(n.leakSource) + " moving for " + n.leakMovingHours + " h, warning after " + n.leakTime + " h)</div>";
+					out += "<div>" + name + "No leak (" + SvgEscape(n.leakSource) + " moving for " + n.leakMovingHours + " h, " + n.leakLowFlowHours +
+						" h of it at a small flow; warning after " + n.leakTime + " h with at least " + (n.leakTime / 2) + " h small flow)</div>";
 				}
 				else {
 					out += "<div>" + name + "No leak (" + SvgEscape(n.leakSource) + " standing still)</div>";

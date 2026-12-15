@@ -87,6 +87,7 @@ public:
 
     std::vector<NumberPost*>* GetNumbers(){return &NUMBERS;};
     float getLeakMovingHours(NumberPost *_number);
+    float getLeakLowFlowHours(NumberPost *_number);
 
     string name(){return "ClassFlowPostProcessing";};
 };
