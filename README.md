@@ -181,7 +181,7 @@ There are two ways to flash your ESP32:
 - [Online in the browser](#flashing-online-in-the-browser-recommended) with Espressif's ESP Tool, nothing to install (recommended)
 - [With esptool on the command line](#flashing-with-esptool-command-line)
 
-The [Web Installer](https://jomjol.github.io/AI-on-the-edge-device/index.html) of the original project installs the upstream firmware with the old partition table, not this fork. Do not use it to install this firmware.
+The [Web Installer of this fork](https://steigerbalett.github.io/AI-on-the-edge-device/) installs the newest firmware of `main` with one click (choose *Erase device* when the original firmware was installed before). The [Web Installer](https://jomjol.github.io/AI-on-the-edge-device/index.html) of the original project installs the upstream firmware with the old partition table, not this fork.
 
 ### Flashing online in the browser (recommended)
 [ESP Tool](https://espressif.github.io/esptool-js/) is Espressif's browser version of esptool. It talks to the ESP32 directly over USB (Web Serial), so nothing has to be installed and no file is uploaded anywhere.
