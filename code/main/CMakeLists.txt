@@ -62,9 +62,10 @@ else()
     set(VERSION_ "")
 endif()
 
-if (NOT "${VERSION}" STREQUAL "${VERSION_}")
+if ((NOT "${VERSION}" STREQUAL "${VERSION_}") OR (NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/../../sd-card/html/version.txt))
     file(WRITE ${CMAKE_CURRENT_LIST_DIR}/version.cpp "${VERSION}")
-    file(WRITE ${CMAKE_CURRENT_LIST_DIR}/../sd-card/html/version.txt "${VERSION_HTML}")
+    # repository root/sd-card/html/version.txt, the Web UI version the firmware checks at boot
+    file(WRITE ${CMAKE_CURRENT_LIST_DIR}/../../sd-card/html/version.txt "${VERSION_HTML}")
 endif()
 endif() # NOT CMAKE_BUILD_EARLY_EXPANSION
 #######################################################################
