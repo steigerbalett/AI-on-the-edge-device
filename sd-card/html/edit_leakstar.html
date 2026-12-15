@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en" xml:lang="en">
+
+<head>
+    <script type="text/javascript" src="darkmode.js?v=$COMMIT_HASH"></script>
+    <meta charset="UTF-8" />
+    <title>Leak Star ROI</title>
+
+    <style>
+        #reboot_button {
+            float: none;
+            background-color: #f44336;
+            color: white;
+            padding: 5px;
+            border-radius: 5px;
+            font-weight: bold;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        #starstate {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background-color: #ddd;
+            color: black;
+        }
+
+        #starstate.moving {
+            background-color: #ff9800;
+        }
+
+        #starstate.still {
+            background-color: #8bc34a;
+        }
+
+        .hint {
+            font-size: 0.85em;
+            color: grey;
+            margin-left: 24px;
+        }
+    </style>
+
+    <link href="edit_style.css" rel="stylesheet">
+    <link href="firework.css?v=$COMMIT_HASH" rel="stylesheet">
+
+    <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
+    <script type="text/javascript" src="jquery.min.js?v=$COMMIT_HASH"></script>
+    <script type="text/javascript" src="firework.js?v=$COMMIT_HASH"></script>
+</head>
+
+<body style="font-family: arial; padding: 0px 10px;">
+
+    <h2>Leak Star ROI</h2>
+    <details id="desc_details" style="font-size:16px">
+        <summary><b>CLICK HERE</b> for usage description.</summary>
+        <p>
+            Many water meters have a small <b>star</b> (leak indicator) that already turns at a very small flow. Mark it here
+            with a rectangle: the device then compares this area with the previous round. If the star turns without a
+            standstill for <b>LeakTime</b> (default 6 h), a leak is reported (MQTT <code>&lt;number&gt;/leak</code>,
+            Home Assistant, JSON, webhook, Overview).
+        </p>
+        <p>
+            The star ROI is used only for the leak detection: no neural network evaluates it and it does not change the
+            meter value. Draw the rectangle tightly around the star, without digits or pointers, so that only a turning
+            star changes the image. The further leak settings (LeakTime, LeakStillTime, LeakMaxRate, star rule without
+            flow check) are on the <b>Configuration</b> page under Post-Processing.
+        </p>
+        <p>
+            Draw by mouse (from the center) or enter the values. Save with <b>"Save Config"</b>, the change is applied
+            without reboot.
+        </p>
+    </details>
+    <hr />
+
+    <table>
+        <colgroup>
+            <col span="1" style="width: 30%;">
+            <col span="1" style="width: 70%;">
+        </colgroup>
+        <tr>
+            <td style="padding: 0px">Number Sequence:</td>
+            <td></td>
+        </tr>
+        <tr>
+            <td><select id="Numbers_value1" onchange="numberChanged()"></select></td>
+            <td>Star right now: <span id="starstate">unknown</span></td>
+        </tr>
+    </table>
+
+    <hr />
+
+    <p>
+        <input type="checkbox" id="useStar" onclick="changeUse()">
+        <label for="useStar" style="font-weight: bold;">Use the star ROI for the leak detection</label>
+        <div class="hint">Switches the leak detection of this number on and sets its source to the star
+            (LeakDetection = true, LeakSource = star). Unticked, the leak detection keeps its other settings.</div>
+    </p>
+
+    <table>
+        <colgroup>
+            <col span="1" style="width: 18%;">
+            <col span="1" style="width: 18%;">
+            <col span="1" style="width: 64%;">
+        </colgroup>
+        <tr>
+            <td>x: <input type="number" id="refx" step=1 min=0 onchange="valuemanualchanged(this)"></td>
+            <td>Δx: <input type="number" id="refdx" step=1 min=0 onchange="valuemanualchanged(this)"></td>
+            <td><input class="button" type="submit" id="removeStar" onclick="removeStar()" value="Remove Star ROI"></td>
+        </tr>
+        <tr>
+            <td>y: <input type="number" id="refy" step=1 min=0 onchange="valuemanualchanged(this)"></td>
+            <td>Δy: <input type="number" id="refdy" step=1 min=0 onchange="valuemanualchanged(this)"></td>
+            <td></td>
+        </tr>
+    </table>
+
+    <hr>
+    <input type="checkbox" id="showall" onclick="draw()" checked><label for="showall"> Show digit and analog ROIs of the number</label><br>
+    <input type="checkbox" id="lockAspectRatio" checked><label for="lockAspectRatio"> Square (the star is round)</label>
+    <hr>
+
+    <table>
+        <colgroup>
+            <col span="1" style="width: 74%;">
+            <col span="1" style="width: 26%;">
+        </colgroup>
+        <tr>
+            <td style="vertical-align: bottom;"><b>Reference Image:</b></td>
+            <td><input style="font-weight:bold;" class="button" type="submit" id="saveroi" onclick="SaveToConfig()" value="Save Config"></td>
+        </tr>
+        <tr>
+            <td colspan="2"><canvas id="canvas" crossorigin></canvas></td>
+        </tr>
+    </table>
+
+<script type="text/javascript" src="readconfigparam.js?v=$COMMIT_HASH"></script>
+<script type="text/javascript" src="readconfigcommon.js?v=$COMMIT_HASH"></script>
+
+<script type="text/javascript">
+    var canvas = document.getElementById('canvas'),
+        ctx = canvas.getContext('2d'),
+        imageObj = new Image(),
+        rect = {startX: 0, startY: 0, w: 0, h: 0},
+        drag = false,
+        zw = {top: 0, left: 0},
+        domainname = getDomainname();
+
+    function doReboot() {
+        window.location.replace(getDomainname() + "/reboot");
+    }
+
+    function selectedNumber() {
+        var sel = document.getElementById("Numbers_value1");
+        if (sel.selectedIndex < 0) {
+            return null;
+        }
+        var name = sel.options[sel.selectedIndex].text;
+        var numbers = getNUMBERInfo();
+        for (var i = 0; i < numbers.length; ++i) {
+            if (numbers[i]["name"] == name) {
+                return numbers[i];
+            }
+        }
+        return null;
+    }
+
+    /* per number parameter of [PostProcessing], created if the config.ini has no line for it */
+    function numberParam(_number, _name) {
+        if (typeof _number["PostProcessing"] === "undefined") {
+            _number["PostProcessing"] = new Object();
+        }
+        if (typeof _number["PostProcessing"][_name] === "undefined") {
+            _number["PostProcessing"][_name] = {found: false, enabled: false, anzParam: 1};
+        }
+        return _number["PostProcessing"][_name];
+    }
+
+    function setNumberParam(_number, _name, _values) {
+        var p = numberParam(_number, _name);
+        p["found"] = true;
+        p["enabled"] = true;
+        for (var j = 0; j < _values.length; ++j) {
+            p["value" + (j + 1)] = String(_values[j]);
+        }
+    }
+
+    function readStar(_number) {
+        var p = numberParam(_number, "LeakStar");
+        var v = [p["value1"], p["value2"], p["value3"], p["value4"]].map(function (x) {
+            var n = parseInt(x, 10);
+            return isNaN(n) || n < 0 ? 0 : n;
+        });
+        if (!p["enabled"]) {
+            v = [0, 0, 0, 0];
+        }
+        return {startX: v[0], startY: v[1], w: v[2], h: v[3]};
+    }
+
+    function starUsed(_number) {
+        var det = numberParam(_number, "LeakDetection");
+        var src = numberParam(_number, "LeakSource");
+        var source = String(src["enabled"] ? src["value1"] : "auto").replace(/"/g, "").toLowerCase();
+        return det["enabled"] && String(det["value1"]).toLowerCase() == "true" &&
+               (source == "star" || source == "auto" || source == "");
+    }
+
+    function UpdateNUMBERS(_sel) {
+        var numbers = getNUMBERInfo();
+        var _index = document.getElementById("Numbers_value1");
+        while (_index.length) {
+            _index.remove(0);
+        }
+        for (var i = 0; i < numbers.length; ++i) {
+            var option = document.createElement("option");
+            option.text = numbers[i]["name"];
+            option.value = i;
+            _index.add(option);
+            if (typeof _sel !== 'undefined' && option.text == _sel) {
+                _index.selectedIndex = i;
+            }
+        }
+        numberChanged();
+    }
+
+    function numberChanged() {
+        var number = selectedNumber();
+        if (number == null) {
+            return;
+        }
+        rect = readStar(number);
+        document.getElementById("useStar").checked = starUsed(number) && rect.w > 0;
+        ShowValues();
+        draw();
+        loadStarState();
+    }
+
+    function ShowValues() {
+        document.getElementById("refx").value = Math.round(rect.startX);
+        document.getElementById("refy").value = Math.round(rect.startY);
+        document.getElementById("refdx").value = Math.round(rect.w);
+        document.getElementById("refdy").value = Math.round(rect.h);
+        document.getElementById("removeStar").disabled = !(rect.w > 0);
+    }
+
+    function changeUse() {
+        if (document.getElementById("useStar").checked && !(rect.w > 0)) {
+            firework.launch('Draw the star ROI on the reference image first.', 'warning', 5000);
+        }
+        document.getElementById("saveroi").disabled = false;
+    }
+
+    function removeStar() {
+        rect = {startX: 0, startY: 0, w: 0, h: 0};
+        document.getElementById("useStar").checked = false;
+        ShowValues();
+        draw();
+        document.getElementById("saveroi").disabled = false;
+    }
+
+    function storeStar() {
+        var number = selectedNumber();
+        if (number == null) {
+            return false;
+        }
+        var r = [Math.round(rect.startX), Math.round(rect.startY), Math.round(rect.w), Math.round(rect.h)];
+        if (r[2] < 4 || r[3] < 4) {
+            r = [0, 0, 0, 0];
+        }
+        setNumberParam(number, "LeakStar", r);
+
+        if (document.getElementById("useStar").checked && r[2] > 0) {
+            setNumberParam(number, "LeakDetection", ["true"]);
+            setNumberParam(number, "LeakSource", ["star"]);
+        }
+        else {
+            var src = numberParam(number, "LeakSource");
+            if (String(src["value1"]).toLowerCase() == "star") {
+                setNumberParam(number, "LeakSource", ["auto"]);     // the star is gone or not wanted
+                if (r[2] == 0) {
+                    setNumberParam(number, "LeakDetection", ["false"]);
+                }
+            }
+        }
+        return true;
+    }
+
+    async function SaveToConfig() {
+        if (!storeStar()) {
+            return;
+        }
+        WriteConfigININew();
+        if (!await SaveConfigToServer(domainname)) {
+            firework.launch('Configuration could not be saved!', 'danger', 10000);
+            return;
+        }
+        document.getElementById("saveroi").disabled = true;
+        ShowConfigApplyResult(await ApplyConfigWithoutReboot(domainname));
+    }
+
+    /* moving / still from /roi.json (firmware with star ROI support) */
+    async function loadStarState() {
+        var number = selectedNumber();
+        var el = document.getElementById("starstate");
+        try {
+            var response = await fetch(domainname + "/roi.json", {cache: "no-store"});
+            var data = await response.json();
+            var star = (data.rois || []).find(function (r) {
+                return r.type == "star" && number != null && r.number == number["name"];
+            });
+            if (!star) {
+                el.textContent = "not active (save first)";
+                el.className = "";
+            }
+            else if (!star.active) {
+                el.textContent = "drawn, not used for the leak detection";
+                el.className = "";
+            }
+            else {
+                el.textContent = star.moved ? "moving" : "standing still";
+                el.className = star.moved ? "moving" : "still";
+            }
+        } catch (error) {
+            el.textContent = "unknown";
+            el.className = "";
+        }
+    }
+
+    function loadCanvas(dataURL) {
+        imageObj.onload = function () {
+            canvas.width = this.width;
+            canvas.height = this.height;
+            draw();
+        };
+        imageObj.src = dataURL;
+    }
+
+    function getCoords(elem) {
+        var box = elem.getBoundingClientRect();
+        var body = document.body;
+        var docEl = document.documentElement;
+        var scrollTop = window.pageYOffset || docEl.scrollTop || body.scrollTop;
+        var scrollLeft = window.pageXOffset || docEl.scrollLeft || body.scrollLeft;
+        var clientTop = docEl.clientTop || body.clientTop || 0;
+        var clientLeft = docEl.clientLeft || body.clientLeft || 0;
+        return {top: Math.round(box.top + scrollTop - clientTop), left: Math.round(box.left + scrollLeft - clientLeft)};
+    }
+
+    function drawStarIcon(context, cx, cy, r) {
+        context.beginPath();
+        for (var i = 0; i < 6; ++i) {
+            var a = i * Math.PI / 3;
+            context.moveTo(cx, cy);
+            context.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+        }
+        context.stroke();
+    }
+
+    function draw() {
+        if (!imageObj.complete || imageObj.naturalWidth == 0) {
+            return;
+        }
+        var context = canvas.getContext('2d');
+        context.drawImage(imageObj, 0, 0);
+
+        var number = selectedNumber();
+        if (number != null && document.getElementById("showall").checked) {
+            context.lineWidth = 1;
+            context.strokeStyle = "#990000";
+            ["digit", "analog"].forEach(function (type) {
+                (number[type] || []).forEach(function (r) {
+                    context.strokeRect(parseInt(r.x), parseInt(r.y), parseInt(r.dx), parseInt(r.dy));
+                });
+            });
+        }
+
+        if (rect.w > 0 && rect.h > 0) {
+            var x0 = parseInt(rect.startX), y0 = parseInt(rect.startY), dx = parseInt(rect.w), dy = parseInt(rect.h);
+            context.lineWidth = 3;
+            context.strokeStyle = "#FF00FF";
+            context.strokeRect(x0 - 1, y0 - 1, dx + 2, dy + 2);
+            context.lineWidth = 1;
+            drawStarIcon(context, x0 + dx / 2, y0 + dy / 2, Math.min(dx, dy) / 2);
+
+            context.font = "15px Arial";
+            context.textAlign = "center";
+            var txt = "star";
+            var width = context.measureText(txt).width;
+            context.fillStyle = 'rgba(255, 0, 255, 0.5)';
+            context.fillRect(x0 + dx / 2 - width / 2 - 5, y0 - 26, width + 10, 20);
+            context.fillStyle = "black";
+            context.fillText(txt, x0 + dx / 2, y0 - 11);
+        }
+    }
+
+    function mouseDown(e) {
+        zw = getCoords(this);
+        rect.centerX = e.pageX - zw.left;
+        rect.centerY = e.pageY - zw.top;
+        rect.startX = rect.centerX;
+        rect.startY = rect.centerY;
+        rect.w = 0;
+        rect.h = 0;
+        drag = true;
+    }
+
+    function mouseUp() {
+        if (!drag) {
+            return;
+        }
+        drag = false;
+        rect.startX = Math.max(0, Math.round(rect.startX));
+        rect.startY = Math.max(0, Math.round(rect.startY));
+        rect.w = Math.round(rect.w);
+        rect.h = Math.round(rect.h);
+        if (rect.w < 4 || rect.h < 4) {     // a click, no rectangle: keep nothing
+            rect = {startX: 0, startY: 0, w: 0, h: 0};
+        }
+        else if (!document.getElementById("useStar").checked) {
+            document.getElementById("useStar").checked = true;     // drawn = wanted
+        }
+        ShowValues();
+        draw();
+        document.getElementById("saveroi").disabled = false;
+    }
+
+    function mouseMove(e) {
+        zw = getCoords(this);
+        var mouseX = e.pageX - zw.left;
+        var mouseY = e.pageY - zw.top;
+        if (drag) {
+            rect.w = Math.abs(mouseX - rect.centerX) * 2;
+            rect.h = Math.abs(mouseY - rect.centerY) * 2;
+            if (document.getElementById("lockAspectRatio").checked) {
+                rect.w = rect.h = Math.max(rect.w, rect.h);
+            }
+            rect.startX = rect.centerX - rect.w / 2;
+            rect.startY = rect.centerY - rect.h / 2;
+            ShowValues();
+            draw();
+        }
+        else {
+            draw();
+            var context = canvas.getContext('2d');
+            context.lineWidth = 2;
+            context.strokeStyle = "#00FF00";
+            context.beginPath();
+            context.moveTo(0, mouseY);
+            context.lineTo(canvas.width, mouseY);
+            context.moveTo(mouseX, 0);
+            context.lineTo(mouseX, canvas.height);
+            context.stroke();
+        }
+    }
+
+    function valuemanualchanged(_el) {
+        rect.startX = Math.max(0, parseInt(document.getElementById("refx").value) || 0);
+        rect.startY = Math.max(0, parseInt(document.getElementById("refy").value) || 0);
+        rect.w = Math.max(0, parseInt(document.getElementById("refdx").value) || 0);
+        rect.h = Math.max(0, parseInt(document.getElementById("refdy").value) || 0);
+        if (document.getElementById("lockAspectRatio").checked && _el && _el.id == "refdx") {
+            rect.h = rect.w;
+        }
+        ShowValues();
+        draw();
+        document.getElementById("saveroi").disabled = false;
+    }
+
+    async function init() {
+        domainname = getDomainname();
+        if (!await loadConfig(domainname)) {
+            firework.launch('Configuration could not be loaded! Please reload the page!', 'danger', 30000);
+            return;
+        }
+        ParseConfig();
+        getConfigParameters();
+
+        canvas.addEventListener('mousedown', mouseDown, false);
+        canvas.addEventListener('mouseup', mouseUp, false);
+        canvas.addEventListener('mousemove', mouseMove, false);
+        loadCanvas(domainname + "/fileserver/config/reference.jpg");
+        UpdateNUMBERS();
+        setInterval(loadStarState, 5000);
+    }
+
+    init();
+</script>
+</body>
+</html>

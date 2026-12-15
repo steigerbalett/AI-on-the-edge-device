@@ -5,6 +5,9 @@
 
 #include "ClassFlowImage.h"
 
+#include <vector>
+#include <stdint.h>
+
 /**
  * Properties of one ROI
  * FIXME: naming of members could use some refactoring to comply with common C++ coding style guidelines
@@ -105,6 +108,13 @@ struct NumberPost {
     int64_t leakLowFlowUs = 0;      // state: time with movement at a small flow (<= LeakMaxRate) since leakMovingSinceUs
     float leakAnchor = -1;          // state: reading at the last detected movement (LeakMode = value)
     string leakSourceName;          // state: ROI used (for log and web UI)
+    // Leak star ROI (<NUMBER>.LeakStar = x y dx dy): own area of the aligned image only for the leak detection, e.g. the
+    // turning star of a water meter. No neural network, no value; its image is compared with the previous round.
+    int LeakStarX = 0, LeakStarY = 0, LeakStarDX = 0, LeakStarDY = 0;   // setting, LeakStarDX = 0: no star ROI
+    std::vector<uint8_t> leakStarPrev;  // state: star image (scaled down) of the previous round
+    int leakStarPrevRect[4] = {0, 0, 0, 0}; // state: star ROI of leakStarPrev (a changed ROI is no movement)
+    bool leakStarKnown = false;     // state: leakStarMoved is valid
+    bool leakStarMoved = false;     // state: star image differs from the previous round
 
     general *digit_roi;         // digitRoi; set of digit ROIs for the sequence
     general *analog_roi;        // analogRoi; set of analog ROIs for the sequence

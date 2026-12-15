@@ -1083,6 +1083,20 @@
 
         <tr>
             <td class="indent2">
+                <label><class id="PostProcessing_LeakStar_text" style="color:black;">Leak Star ROI</class></label>
+            </td>
+            <td>
+                x <input type="number" id="PostProcessing_LeakStar_value1" style="width: 55px" min="0" step="1" value="0">
+                y <input type="number" id="PostProcessing_LeakStar_value2" style="width: 55px" min="0" step="1" value="0">
+                &Delta;x <input type="number" id="PostProcessing_LeakStar_value3" style="width: 45px" min="0" step="1" value="0">
+                &Delta;y <input type="number" id="PostProcessing_LeakStar_value4" style="width: 45px" min="0" step="1" value="0">
+                <br><span style="font-size: 0.85em; color: grey;">draw it under Settings &rarr; Leak Star ROI, 0 0 0 0 = none</span>
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakStar</td>
+        </tr>
+
+        <tr>
+            <td class="indent2">
                 <label><class id="PostProcessing_LeakMode_text" style="color:black;">Leak Mode</class></label>
             </td>
             <td>
@@ -2037,6 +2051,7 @@ function UpdateInputIndividual(sel) {
         ReadParameter(param, "PostProcessing", "IgnoreLeadingNaN", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakDetection", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakSource", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakStar", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakMode", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakTime", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);
@@ -2066,6 +2081,7 @@ function UpdateInputIndividual(sel) {
     WriteParameter(param, category, "PostProcessing", "IgnoreLeadingNaN", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakDetection", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakSource", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakStar", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakMode", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakTime", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);

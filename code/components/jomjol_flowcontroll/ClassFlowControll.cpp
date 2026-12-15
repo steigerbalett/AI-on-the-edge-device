@@ -190,6 +190,9 @@ void ClassFlowControll::GetROIRects(std::vector<composite_rect_t> &_rects, int _
     if (flowanalog) {
         flowanalog->AppendROIRects(_rects, _margin);
     }
+    if (flowpostprocessing) {
+        flowpostprocessing->AppendLeakStarRects(_rects, _margin);
+    }
 }
 
 #ifdef ALGROI_LOAD_FROM_MEM_AS_JPG
@@ -204,6 +207,9 @@ void ClassFlowControll::AnalogDrawROI(CImageBasis *_zw)
 {
     if (flowanalog) {
         flowanalog->DrawROI(_zw);
+    }
+    if (flowpostprocessing) {
+        flowpostprocessing->DrawLeakStar(_zw);   // star ROI of the leak detection
     }
 }
 #endif
@@ -1052,6 +1058,7 @@ esp_err_t ClassFlowControll::GetJPGStream(std::string _fn, httpd_req_t *req)
                 flowalignment->DrawRef(_send);
                 if (flowdigit) flowdigit->DrawROI(_send);
                 if (flowanalog) flowanalog->DrawROI(_send);
+                if (flowpostprocessing) flowpostprocessing->DrawLeakStar(_send);
                 _sendDelete = true;
             } 
 			else {
@@ -1209,6 +1216,14 @@ string ClassFlowControll::getROIJson()
             rois += ",";
         }
         rois += analog;
+    }
+
+    if (flowpostprocessing) {
+        string star = flowpostprocessing->getLeakStarJson();
+        if ((rois.length() > 0) && (star.length() > 0)) {
+            rois += ",";
+        }
+        rois += star;
     }
 
     return "{\"status\":\"" + jsonEscape(getActStatus()) + "\",\"numbers\":[" + numbers + "],\"rois\":[" + rois + "]}";

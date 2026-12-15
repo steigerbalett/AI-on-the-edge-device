@@ -163,6 +163,7 @@ function ParseConfig() {
     ParamAddValue(param, catname, "IgnoreLeadingNaN", 1, true, "false");
     ParamAddValue(param, catname, "LeakDetection", 1, true, "false");
     ParamAddValue(param, catname, "LeakSource", 1, true, "auto");
+    ParamAddValue(param, catname, "LeakStar", 4, true, ["0", "0", "0", "0"]);
     ParamAddValue(param, catname, "LeakMode", 1, true, "value");
     ParamAddValue(param, catname, "LeakTime", 1, true, "6");
     ParamAddValue(param, catname, "LeakStillTime", 1, true, "15");
@@ -886,8 +887,13 @@ function CreateNUMBER(_numbernew){
                 else {
                     _ret[_cat][_param]["found"] = true;
                     _ret[_cat][_param]["enabled"] = true;
-                    _ret[_cat][_param]["value1"] = param[_cat][_param]["defaultValue"];
-
+                    // one default per value slot (arrays, e.g. LeakStar = x y dx dy)
+                    for (var _j = 1; _j <= param[_cat][_param]["anzParam"]; ++_j) {
+                        var _default = GetParameterDefaultValue(param[_cat][_param], _j - 1);
+                        if (_default !== null) {
+                            _ret[_cat][_param]["value" + _j] = _default;
+                        }
+                    }
                 }
 
                 _ret[_cat][_param]["anzParam"] = param[_cat][_param]["anzParam"];

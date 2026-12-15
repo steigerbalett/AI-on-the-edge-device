@@ -332,6 +332,26 @@
 			return out;
 		}
 
+		// Star ROI of the leak detection: a star that turns on in every round in which its image changed
+		var starAngle = {};
+		function DrawStar(r) {
+			var cx = r.x + r.dx / 2;
+			var cy = r.y + r.dy / 2;
+			var rad = Math.min(r.dx, r.dy) / 2 * 0.95;
+			var key = r.number + "." + r.name;
+			starAngle[key] = (starAngle[key] || 0) + (r.moved ? 25 : 0);
+			var out = '<circle cx="' + Num(cx) + '" cy="' + Num(cy) + '" r="' + Num(rad) + '" fill="' + (r.moved ? "#ffcc80" : "#fafafa") +
+				'" stroke="#c000c0" stroke-width="' + Num(Math.max(1, rad * 0.08)) + '"' + (r.active ? '' : ' stroke-dasharray="' + Num(rad * 0.2) + '"') + '/>';
+			var pts = [];
+			for (var i = 0; i < 12; i++) {
+				var a = (starAngle[key] + i * 30) * Math.PI / 180;
+				var rr = (i % 2 == 0) ? rad * 0.8 : rad * 0.3;
+				pts.push(Num(cx + Math.sin(a) * rr) + "," + Num(cy - Math.cos(a) * rr));
+			}
+			out += '<polygon points="' + pts.join(" ") + '" fill="' + (r.moved ? "#e65100" : "#555") + '"/>';
+			return out;
+		}
+
 		function DrawMeter(data) {
 			var rois = (data.rois || []).filter(function(r) { return r.dx > 0 && r.dy > 0; });
 			if (rois.length == 0) {
@@ -355,6 +375,12 @@
 				'<stop offset="0.75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></linearGradient></defs>';
 			svg += '<rect x="' + Num(minx - m) + '" y="' + Num(miny - m) + '" width="' + Num(maxx - minx + 2 * m) + '" height="' + Num(maxy - miny + 2 * m) + '" rx="' + Num(m) + '" fill="#e8e8e8"/>';
 			rois.forEach(function(r, k) {
+				if (r.type == "star") {
+					var stitle = (r.number == "default" ? "" : r.number + ".") + "star (leak detection): " + (r.moved ? "moving" : "standing still") +
+						(r.active ? "" : ", not used");
+					svg += '<g><title>' + SvgEscape(stitle) + '</title>' + DrawStar(r) + '</g>';
+					return;
+				}
 				var title = (r.number == "default" ? "" : r.number + ".") + r.name + ": " + (r.value === null ? "N" : r.value) +
 					(r.hidden ? " (covered, calculated)" : "") + (r.reused ? " (unchanged, last result)" : "");
 				svg += '<g><title>' + SvgEscape(title) + '</title>' + (r.type == "analog" ? DrawAnalog(r) : DrawDigit(r, k)) + '</g>';

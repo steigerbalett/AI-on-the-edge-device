@@ -19,6 +19,7 @@
 
 #include "../../include/defines.h"
 #include "Helper.h"
+#include "RoiChange.h"
 
 static const char* TAG = "POSTPROC";
 
@@ -377,6 +378,7 @@ ClassFlowPostProcessing::ClassFlowPostProcessing(std::vector<ClassFlow*>* lfc, C
     FilePreValue = FormatFileName("/sdcard/config/prevalue.ini");
     ListFlowControll = lfc;
     flowTakeImage = NULL;
+    flowAlignment = NULL;
     UpdatePreValueINI = false;
     flowAnalog = _analog;
     flowDigit = _digit;
@@ -384,6 +386,9 @@ ClassFlowPostProcessing::ClassFlowPostProcessing(std::vector<ClassFlow*>* lfc, C
     for (int i = 0; i < ListFlowControll->size(); ++i) {
         if (((*ListFlowControll)[i])->name().compare("ClassFlowTakeImage") == 0) {
             flowTakeImage = (ClassFlowTakeImage*) (*ListFlowControll)[i];
+        }
+        if (((*ListFlowControll)[i])->name().compare("ClassFlowAlignment") == 0) {
+            flowAlignment = (ClassFlowAlignment*) (*ListFlowControll)[i];
         }
     }
 }
@@ -678,6 +683,134 @@ void ClassFlowPostProcessing::SetNumberParameterDefaults(NumberPost *_number) {
     _number->LeakStillTime = 15;        // minutes
     _number->LeakMaxRate = 0.002;       // value units per minute (m³: 2 l/min)
     _number->LeakIgnoreFlow = -1;       // auto
+    _number->LeakStarX = 0;
+    _number->LeakStarY = 0;
+    _number->LeakStarDX = 0;            // no star ROI
+    _number->LeakStarDY = 0;
+}
+
+/* <NUMBER>.LeakStar = x y dx dy: star ROI of the leak detection (0 0 0 0 = none) */
+void ClassFlowPostProcessing::handleLeakStar(string _decsep, const std::vector<string> &_splitted) {
+    string _digit = "default";
+    int _pospunkt = _decsep.find_first_of(".");
+    if (_pospunkt > -1) {
+        _digit = _decsep.substr(0, _pospunkt);
+    }
+
+    int v[4];
+    for (int i = 0; i < 4; ++i) {
+        string zw = trim(_splitted[i + 1]);
+        if (!isStringNumeric(zw)) {
+            LogFile.WriteToFile(ESP_LOG_WARN, TAG, "LeakStar of " + _digit + " ignored: \"" + zw + "\" is no number");
+            return;
+        }
+        v[i] = std::max(0, (int)std::stof(zw));
+    }
+    if (v[2] < 4 || v[3] < 4) {
+        v[2] = 0;   // too small or not set: no star ROI
+        v[3] = 0;
+    }
+
+    for (int j = 0; j < NUMBERS.size(); ++j) {
+        if ((_digit != "default") && (NUMBERS[j]->name != _digit)) {
+            continue;
+        }
+        NUMBERS[j]->LeakStarX = v[0];
+        NUMBERS[j]->LeakStarY = v[1];
+        NUMBERS[j]->LeakStarDX = v[2];
+        NUMBERS[j]->LeakStarDY = v[3];
+    }
+}
+
+/* The star ROI is the leak source with LeakSource = star, and with LeakSource = auto as soon as it is drawn */
+bool ClassFlowPostProcessing::LeakUsesStar(NumberPost *_number) {
+    if (_number->LeakStarDX <= 0 || _number->LeakStarDY <= 0) {
+        return false;
+    }
+    string src = toUpper(_number->LeakSource);
+    return (src == "STAR") || (src == "AUTO") || (src.length() == 0);
+}
+
+#define LEAK_STAR_SIZE 32   // the star image is compared at 32 x 32 pixels (noise of single pixels averages out)
+
+/* Cut the star ROI out of the aligned image and compare it with the previous round */
+void ClassFlowPostProcessing::CompareLeakStar(NumberPost *_number) {
+    _number->leakStarKnown = false;
+    _number->leakStarMoved = false;
+
+    CAlignAndCutImage *caic = (flowAlignment != NULL) ? flowAlignment->GetAlignAndCutImage() : NULL;
+    if (caic == NULL || !caic->ImageOkay()) {
+        return;
+    }
+
+    CImageBasis *cut = caic->CutAndSave(_number->LeakStarX, _number->LeakStarY, _number->LeakStarDX, _number->LeakStarDY);
+    if (cut == NULL) {
+        LogFile.WriteToFile(ESP_LOG_WARN, TAG, _number->name + ": leak star ROI is outside of the image");
+        return;
+    }
+    CImageBasis *small = new (std::nothrow) CImageBasis("leakstar", LEAK_STAR_SIZE, LEAK_STAR_SIZE, cut->channels);
+    bool ok = (small != NULL) && small->ImageOkay() && cut->Resize(LEAK_STAR_SIZE, LEAK_STAR_SIZE, small);
+    delete cut;
+    if (!ok) {
+        delete small;
+        return;
+    }
+
+    int size = LEAK_STAR_SIZE * LEAK_STAR_SIZE * small->channels;
+    int rect[4] = {_number->LeakStarX, _number->LeakStarY, _number->LeakStarDX, _number->LeakStarDY};
+    bool sameRect = std::equal(rect, rect + 4, _number->leakStarPrevRect);
+    if (sameRect && (int)_number->leakStarPrev.size() == size) {
+        _number->leakStarMoved = !roiUnchanged(roiCompare(_number->leakStarPrev.data(), small->rgb_image, size, small->channels));
+        _number->leakStarKnown = true;
+    }
+    _number->leakStarPrev.assign(small->rgb_image, small->rgb_image + size);
+    std::copy(rect, rect + 4, _number->leakStarPrevRect);
+    delete small;
+}
+
+/* Star ROIs for the alignment of only the needed image parts (fast mode) */
+void ClassFlowPostProcessing::AppendLeakStarRects(std::vector<composite_rect_t> &_rects, int _margin) {
+    for (NumberPost *number : NUMBERS) {
+        if (number->LeakDetection && LeakUsesStar(number)) {
+            _rects.push_back({number->LeakStarX - _margin, number->LeakStarY - _margin,
+                              number->LeakStarX + number->LeakStarDX + _margin, number->LeakStarY + number->LeakStarDY + _margin});
+        }
+    }
+}
+
+/* Star ROIs in the preview image (magenta) */
+void ClassFlowPostProcessing::DrawLeakStar(CImageBasis *_zw) {
+    if (_zw == NULL || !_zw->ImageOkay()) {
+        return;
+    }
+    for (NumberPost *number : NUMBERS) {
+        if (number->LeakStarDX > 0 && number->LeakStarDY > 0) {
+            int cx = number->LeakStarX + number->LeakStarDX / 2;
+            int cy = number->LeakStarY + number->LeakStarDY / 2;
+            _zw->drawRect(number->LeakStarX, number->LeakStarY, number->LeakStarDX, number->LeakStarDY, 255, 0, 255, 2);
+            _zw->drawLine(number->LeakStarX, cy, number->LeakStarX + number->LeakStarDX, cy, 255, 0, 255, 1);
+            _zw->drawLine(cx, number->LeakStarY, cx, number->LeakStarY + number->LeakStarDY, 255, 0, 255, 1);
+        }
+    }
+}
+
+/* Star ROIs for /roi.json (Overview meter view) */
+string ClassFlowPostProcessing::getLeakStarJson() {
+    string json = "";
+    for (NumberPost *number : NUMBERS) {
+        if (number->LeakStarDX <= 0 || number->LeakStarDY <= 0) {
+            continue;
+        }
+        if (json.length() > 0) {
+            json += ",";
+        }
+        json += "{\"number\":\"" + number->name + "\",\"name\":\"star\",\"type\":\"star\",\"x\":" + std::to_string(number->LeakStarX) +
+                ",\"y\":" + std::to_string(number->LeakStarY) + ",\"dx\":" + std::to_string(number->LeakStarDX) +
+                ",\"dy\":" + std::to_string(number->LeakStarDY) + ",\"value\":null,\"active\":" +
+                string((number->LeakDetection && LeakUsesStar(number)) ? "true" : "false") + ",\"moved\":" +
+                string((number->leakStarKnown && number->leakStarMoved) ? "true" : "false") + "}";
+    }
+    return json;
 }
 
 /* <NUMBER>.LeakDetection / LeakSource / LeakMode / LeakTime / LeakStillTime */
@@ -768,23 +901,29 @@ void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
     }
 
     bool analog = false;
-    roi *r = LeakSourceROI(_number, &analog);
-    string source = (r != NULL) ? r->name : "";
+    bool star = LeakUsesStar(_number);
+    roi *r = star ? NULL : LeakSourceROI(_number, &analog);
+    string source = star ? "star" : ((r != NULL) ? r->name : "");
     if (source != _number->leakSourceName) {
         _number->leakSourceName = source;
         _number->leakAnchor = -1;
-        if (r == NULL) {
+        if (source.length() == 0) {
             LogFile.WriteToFile(ESP_LOG_WARN, TAG, _number->name + ": leak detection - ROI \"" + _number->LeakSource + "\" not found");
         }
     }
-    if (r == NULL) {
+    if (!star && r == NULL) {
         return;
     }
 
     int64_t now = esp_timer_get_time();
     bool moved = false;
+    bool pixel = star || _number->LeakPixel;    // the star ROI has no reading, only its image is compared
 
-    if (_number->LeakPixel) {
+    if (star) {
+        CompareLeakStar(_number);
+        moved = _number->leakStarKnown && _number->leakStarMoved;
+    }
+    else if (_number->LeakPixel) {
         moved = r->motionKnown && r->moved;
     }
     else {
@@ -828,7 +967,7 @@ void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
 
     // star rule without flow check (LeakMode pixel): every movement of the star counts as leak flow. Auto: on if the
     // number has no 4th analog ROI, its value is then too coarse to tell a leak from regular consumption
-    if (_number->LeakPixel && LeakIgnoresFlow(_number)) {
+    if (pixel && LeakIgnoresFlow(_number)) {
         smallFlow = true;
     }
 
@@ -949,7 +1088,12 @@ void ClassFlowPostProcessing::ParseParameterLines(FILE* pfile, string& aktparamg
             handleContinuousLastDigit(splitted[0], splitted[1]);
         }
 
-        if ((toUpper(_param).rfind("LEAK", 0) == 0) && (splitted.size() > 1)) {
+        if (toUpper(_param) == "LEAKSTAR") {
+            if (splitted.size() > 4) {
+                handleLeakStar(splitted[0], splitted);
+            }
+        }
+        else if ((toUpper(_param).rfind("LEAK", 0) == 0) && (splitted.size() > 1)) {
             handleLeakParameter(splitted[0], toUpper(_param), splitted[1]);
         }
 

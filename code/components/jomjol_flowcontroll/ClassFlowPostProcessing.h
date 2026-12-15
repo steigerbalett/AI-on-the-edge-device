@@ -29,6 +29,7 @@ protected:
     string FilePreValue;
 
     ClassFlowTakeImage *flowTakeImage;
+    ClassFlowAlignment *flowAlignment;
 
     bool LoadPreValue(void);
     string ShiftDecimal(string in, int _decShift);
@@ -59,6 +60,9 @@ protected:
     roi* LeakSourceROI(NumberPost *_number, bool *_analog);
     void CheckLeak(NumberPost *_number);
     bool LeakIgnoresFlow(NumberPost *_number);
+    void handleLeakStar(string _decsep, const std::vector<string> &_splitted);
+    bool LeakUsesStar(NumberPost *_number);
+    void CompareLeakStar(NumberPost *_number);
 
     void WriteDataLog(int _index);
 
@@ -89,6 +93,9 @@ public:
     std::vector<NumberPost*>* GetNumbers(){return &NUMBERS;};
     float getLeakMovingHours(NumberPost *_number);
     float getLeakLowFlowHours(NumberPost *_number);
+    void AppendLeakStarRects(std::vector<composite_rect_t> &_rects, int _margin);
+    void DrawLeakStar(CImageBasis *_zw);
+    string getLeakStarJson();
 
     string name(){return "ClassFlowPostProcessing";};
 };
