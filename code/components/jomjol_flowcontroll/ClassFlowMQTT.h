@@ -22,6 +22,8 @@ protected:
     std::string caCertFilename, clientCertFilename, clientKeyFilename;
     bool validateServerCert;
     bool SetRetainFlag;
+    bool publishRawValue;     // [MQTT] PublishRawValue
+    bool rawTopicCleared;     // retained raw value removed from the broker once after PublishRawValue = false
     int keepAlive; // Seconds
     float roundInterval; // Minutes
     std::string maintopic, domoticzintopic; 

@@ -48,6 +48,8 @@ void ClassFlowMQTT::SetInitialParameter(void)
     user = "";
     password = ""; 
     SetRetainFlag = false;
+    publishRawValue = false;  // default: the raw value is not sent
+    rawTopicCleared = false;
     previousElement = NULL;
     ListFlowControll = NULL; 
     disabled = false;
@@ -140,6 +142,11 @@ bool ClassFlowMQTT::ReadParameter(FILE* pfile, string& aktparamgraph)
         {
             SetRetainFlag = alphanumericToBoolean(splitted[1]);
             setMqtt_Server_Retain(SetRetainFlag);
+        }
+        if ((toUpper(_param) == "PUBLISHRAWVALUE") && (splitted.size() > 1))
+        {
+            publishRawValue = alphanumericToBoolean(splitted[1]);
+            mqttServer_setPublishRawValue(publishRawValue);
         }
         if ((toUpper(_param) == "HOMEASSISTANTDISCOVERY") && (splitted.size() > 1))
         {
@@ -251,6 +258,20 @@ bool ClassFlowMQTT::Start(float AutoInterval)
 }
 
 
+/* Removes one line "    "<field>": "...",\n" from the JSON of getJsonFromNumber() (one field per line) */
+static std::string removeJsonField(const std::string &json, const std::string &field) {
+    std::string key = "\"" + field + "\": ";
+    size_t pos = json.find(key);
+    if (pos == std::string::npos) {
+        return json;
+    }
+    size_t start = json.rfind('\n', pos);
+    start = (start == std::string::npos) ? 0 : start + 1;
+    size_t end = json.find('\n', pos);
+    end = (end == std::string::npos) ? json.size() : end + 1;
+    return json.substr(0, start) + json.substr(end);
+}
+
 bool ClassFlowMQTT::doFlow(string zwtime)
 {
     bool success;
@@ -324,17 +345,30 @@ bool ClassFlowMQTT::doFlow(string zwtime)
                 success |= MQTTPublish(namenumber + "rate_per_digitization_round", resultchangabs, qos, SetRetainFlag);
             }
 
-            if (resultraw.length() > 0)   
-                success |= MQTTPublish(namenumber + "raw", resultraw, qos, SetRetainFlag);
+            if (publishRawValue) {
+                if (resultraw.length() > 0)
+                    success |= MQTTPublish(namenumber + "raw", resultraw, qos, SetRetainFlag);
+            }
+            else if (!rawTopicCleared) {
+                // PublishRawValue = false: an empty retained message deletes a raw value retained before
+                MQTTPublish(namenumber + "raw", "", qos, true);
+            }
 
             if (resulttimestamp.length() > 0)
                 success |= MQTTPublish(namenumber + "timestamp", resulttimestamp, qos, SetRetainFlag);
 
             std::string json = flowpostprocessing->getJsonFromNumber(i, "\n");
+            if (!publishRawValue) {
+                json = removeJsonField(json, "raw");
+            }
             success |= MQTTPublish(namenumber + "json", json, qos, SetRetainFlag);
         }
     }
     
+    if (!publishRawValue && getMQTTisConnected()) {
+        rawTopicCleared = true;
+    }
+
     /* Disabled because this is no longer a use case */
     // else
     // {

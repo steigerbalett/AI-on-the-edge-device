@@ -1210,6 +1210,19 @@
         </tr>
 
         <tr class="MQTTItem">
+            <td class="indent1">
+                <label><class id="MQTT_PublishRawValue_text" style="color:black;">Publish Raw Value</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishRawValue_value1">
+                    <option value="true">enabled (true)</option>
+                    <option value="false" selected>disabled (false)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishRawValue</td>
+        </tr>
+
+        <tr class="MQTTItem">
             <td class="indent1" style="padding-top:25px" colspan="2">
                 <b>Homeassistant Discovery (using MQTT)</b><br>
                 If activated, the discovery topics gets automatically scheduled to sent once after device startup during state "Publish to MQTT".
@@ -2043,6 +2056,7 @@ async function UpdateInput() {
     WriteParameter(param, category, "MQTT", "user", true);	
     WriteParameter(param, category, "MQTT", "password", true);
     WriteParameter(param, category, "MQTT", "RetainMessages", false);
+    WriteParameter(param, category, "MQTT", "PublishRawValue", false);
     WriteParameter(param, category, "MQTT", "HomeassistantDiscovery", false);
     WriteParameter(param, category, "MQTT", "MeterType", true);
     WriteParameter(param, category, "MQTT", "CACert", true);
@@ -2213,6 +2227,7 @@ function ReadParameterAll() {
     ReadParameter(param, "MQTT", "user", true);
     ReadParameter(param, "MQTT", "password", true);
     ReadParameter(param, "MQTT", "RetainMessages", false);
+    ReadParameter(param, "MQTT", "PublishRawValue", false);
     ReadParameter(param, "MQTT", "HomeassistantDiscovery", false);
     ReadParameter(param, "MQTT", "MeterType", true);
     ReadParameter(param, "MQTT", "CACert", true);

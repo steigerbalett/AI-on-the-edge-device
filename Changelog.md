@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- MQTT: new parameter `[MQTT] PublishRawValue` (default `false`). By default the raw value is no longer sent (topic `raw`, field `raw` in the topic `json`), a retained raw value is deleted once and the Home Assistant entity "Raw Value" is removed. Unreadable digits (`00N51.18`) no longer reach Home Assistant
 - DigitToDigitTransitionStart per number (upstream PR #4190, default 9.7, 10.0 disables the reduction of a digit that turns early), ChangeRateThreshold default 1 instead of 2, fast mode waits 0.6 s, the Fast alignment check matches brightness and contrast of every colour channel before comparing
 - From upstream PR #4218: WiFi modem sleep off by default (`WIFIPowerSave = true` in wlan.ini re-enables it), OTA update accepts a full path and aborts before touching the web UI if the file is missing or the extraction fails, image processing and TFLite wrapper built with -O2, environment specific sdkconfig defaults now override sdkconfig.defaults
 - Configuration pages: passwords, InfluxDB token and webhook API key are no longer shown in plain text (password fields with "Show" checkbox; the config.ini editor shows `********` and keeps the real values when saving)

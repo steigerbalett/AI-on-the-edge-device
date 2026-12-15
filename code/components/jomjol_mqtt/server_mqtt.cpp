@@ -27,6 +27,7 @@ extern std::string getFwVersion(void);
 
 std::vector<NumberPost*>* NUMBERS;
 bool HomeassistantDiscovery = false;
+static bool publishRawValue = false; // [MQTT] PublishRawValue: send the raw value (topic <number>/raw and its HA entity)
 std::string meterType = "";
 std::string valueUnit = "";
 std::string timeUnit = "";
@@ -50,6 +51,10 @@ void mqttServer_setMeterType(std::string _meterType, std::string _valueUnit, std
     valueUnit = _valueUnit;
     timeUnit = _timeUnit;
     rateUnit = _rateUnit;
+}
+
+void mqttServer_setPublishRawValue(bool enabled) {
+    publishRawValue = enabled;
 }
 
 /**
@@ -166,6 +171,17 @@ bool sendHomeAssistantDiscoveryTopic(std::string group, std::string field,
     return MQTTPublish(topicFull, payload, qos, true);
 }
 
+/* Removes a discovery entity again: an empty retained config message deletes it in Home Assistant
+   (topic as in sendHomeAssistantDiscoveryTopic, only for plain sensors) */
+static bool removeHomeAssistantDiscoveryTopic(std::string group, std::string field, int qos) {
+    std::string configTopic = field;
+    if (group != "" && (*NUMBERS).size() > 1) {
+        configTopic = group + "_" + field;
+    }
+    std::string node_id = createNodeId(maintopic);
+    return MQTTPublish("homeassistant/sensor/" + node_id + "/" + configTopic + "/config", "", qos, true);
+}
+
 bool MQTThomeassistantDiscovery(int qos) {  
     bool allSendsSuccessed = false;
 
@@ -217,7 +233,12 @@ bool MQTThomeassistantDiscovery(int qos) {
 
     //                                                       Group   | Field                       | User Friendly Name                    | Icon                       | Unit                 | Device Class     | State Class       | Entity Category | QoS
         allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "value",                      "Value",                                "gauge",                     valueUnit,             meterType,         value_state_class,  "",               qos); // State Class = "total_increasing" if <NUMBERS>.AllowNegativeRates = false, "measurement" in case of a thermometer, else use "total".
-        allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "raw",                        "Raw Value",                            "raw",                       valueUnit,             meterType,         value_state_class,  "diagnostic",     qos);
+        if (publishRawValue) {
+            allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "raw",                    "Raw Value",                            "raw",                       valueUnit,             meterType,         value_state_class,  "diagnostic",     qos);
+        }
+        else { // [MQTT] PublishRawValue = false: remove the "Raw Value" entity in Home Assistant
+            allSendsSuccessed |= removeHomeAssistantDiscoveryTopic(group, "raw", qos);
+        }
         allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "error",                      "Error",                                "alert-circle-outline",      "",                    "",                "",                 "diagnostic",     qos);
         /* Not announcing "rate" as it is better to use rate_per_time_unit resp. rate_per_digitization_round */
      // allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "rate",                       "Rate (Unit/Minute)",                   "swap-vertical",             "",                    "",                "",                 "",               qos); // Legacy, always Unit per Minute
