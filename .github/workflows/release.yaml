@@ -23,6 +23,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
     - uses: actions/checkout@v6
@@ -92,7 +93,11 @@ jobs:
         pip install --upgrade platformio esptool markdown
 
     - name: Build firmware
-      run: cd code && platformio run --environment esp32cam
+      run: |
+        # memory and disk every 30 s, to see why a build hangs or the runner is shut down
+        ( while sleep 30; do echo "[monitor] $(free -m | awk '/Mem:/{print "RAM used " $3 " of " $2 " MB"}'), disk free $(df -h / | awk 'NR==2{print $4}')"; done ) &
+        cd code
+        platformio run --environment esp32cam --verbose
 
     - name: Prepare Web UI (tooltips, commit hash, gzip)
       run: |
