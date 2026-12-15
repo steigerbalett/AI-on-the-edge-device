@@ -2,6 +2,19 @@
 <br>
 <br>
 
+<p align="center">
+  <img src="images/icon/watermeter.svg" width="150px">
+</p>
+
+<p align="center">
+
+[![made-with-c++](https://img.shields.io/badge/Made%20with-C++-1f425f.svg)](code)
+[![Doc](https://img.shields.io/badge/Doc-MkDocs-526CFE.svg)](https://jomjol.github.io/AI-on-the-edge-device-docs/)
+[![GitHub release](https://img.shields.io/github/v/release/steigerbalett/AI-on-the-edge-device?include_prereleases)](https://github.com/steigerbalett/AI-on-the-edge-device/releases)
+[![Upstream](https://img.shields.io/badge/Fork%20of-jomjol%2FAI--on--the--edge--device-lightgrey.svg)](https://github.com/jomjol/AI-on-the-edge-device)
+
+</p>
+
 ## Table of Contents
 
 - [Why this fork? 🔀](#why-this-fork-)
@@ -21,24 +34,6 @@
 - [Build It Yourself 🔨](#build-it-yourself-)
 - [Additional Ideas 💡](#additional-ideas-)
 - [Contributors ❤️](#contributors-%EF%B8%8F)
-
-<p align="center">
-    <a href="#top">
-        <img src="https://img.shields.io/badge/Back%20to%20Top-000000?style=for-the-badge&logo=github&logoColor=white" alt="Back to Top">
-    </a>
-</p>
-
-
-
-
-[![made-with-c++](https://img.shields.io/badge/Made%20with-C++-1f425f.svg)](code)
-[![Doc](https://img.shields.io/badge/Doc-MkDocs-526CFE.svg)](https://jomjol.github.io/AI-on-the-edge-device-docs/)
-[![GitHub release](https://img.shields.io/github/v/release/steigerbalett/AI-on-the-edge-device?include_prereleases)](https://github.com/steigerbalett/AI-on-the-edge-device/releases)
-[![Upstream](https://img.shields.io/badge/Fork%20of-jomjol%2FAI--on--the--edge--device-lightgrey.svg)](https://github.com/jomjol/AI-on-the-edge-device)
-
-<p align="center" id="top">
-  <img src="images/icon/watermeter.svg" width="150px">
-</p>
 
 Artificial intelligence is everywhere, from speech to image recognition. While most AI systems rely on powerful processors or cloud computing, **edge computing** brings AI closer to the end user by utilizing the capabilities of modern processors.  
 This project demonstrates edge computing using the **ESP32**, a low-cost, AI-capable device, to digitize your analog meters—whether water, gas, or electricity. With affordable hardware and simple instructions, you can turn any standard meter into a smart device.
