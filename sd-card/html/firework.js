@@ -59,7 +59,7 @@
   $(function() {
     if (typeof $.cookie == "function") {
       if ($.cookie("firework")) {
-        var ex = $.parseJSON($.cookie("firework"))
+        var ex = JSON.parse($.cookie("firework"))
         setTimeout(function(){ firework.launch(ex.message, ex.type, parseInt(ex.display) > 0 ? parseInt(ex.display) : null) }, 1000)
         $.cookie("firework", null, { path: '/'})
       }

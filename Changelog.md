@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Web UI: jQuery 4.1.0 (was 3.6.0), Plotly 4.3.1 (was 2.18.2; axis titles as `title.text`), js-md5 0.11.0, JSZip 3.10.2; file names without version (`jquery.min.js`, `plotly-basic.min.js`), unused `ipInput.min.js` and the disabled footer with the PayPal link removed, release/support links point to this fork, `$.parseJSON` (removed in jQuery 4) replaced
 - Build: component CMakeLists use `CMAKE_CURRENT_LIST_DIR` (ESP-IDF reads them first in CMake script mode, where `CMAKE_CURRENT_SOURCE_DIR` is not the component: the recursive source glob scanned the whole build machine and CMake ran out of memory on GitHub Actions), version file only generated in the real configure run, stale `dependencies.lock` (ESP-IDF 5.3.1) removed, mdns 1.16.0 (esp-protocols) and newest stb
 
 # [17.0.0] - 2026-12-15
