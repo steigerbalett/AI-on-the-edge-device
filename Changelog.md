@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Configuration pages: passwords, InfluxDB token and webhook API key are no longer shown in plain text (password fields with "Show" checkbox; the config.ini editor shows `********` and keeps the real values when saving)
 - Fast mode (`[AutoTimer] FastMode`): wait before the picture 0.5 s, alignment transforms only the ROIs, preview only on request ("Load image" on the Overview page, `/preview?request=1`); `Continuous` starts the next round right after the previous one
 - Alignment: initial rotation, marker search and alignment in one pass over the image; the initial rotation is only computed inside the marker search areas for the search, the full snapshot copy is gone (same pixels as before; flip, anti-aliasing and "save all files" keep the separate steps)
 - Alignment: translation and rotation in one pass over the image (before: two full passes with copy back each), "Round timing" shows the alignment steps (initial rotate, snapshot, marker search fast/searched, transform, preview)

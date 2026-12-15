@@ -43,7 +43,7 @@
         vertical-align: middle;
     }
 
-    input[type=text] {
+    input[type=text], input[type=password] {
         width: 96%;
         min-width:240px;
         max-width:96%;
@@ -53,6 +53,11 @@
         border: 1px solid #ccc;
         font-size: 16px;
         vertical-align: middle;
+    }
+
+    .showsecret {
+        font-size: 13px;
+        white-space: nowrap;
     }
 
     select {
@@ -1126,7 +1131,8 @@
                 <label for=MQTT_password_enabled><class id="MQTT_password_text" style="color:black;">Password</class></label>
             </td>
             <td>
-                <input type="text" id="MQTT_password_value1">
+                <input type="password" autocomplete="new-password" id="MQTT_password_value1">
+                <br><label class="showsecret"><input type="checkbox" onchange="document.getElementById('MQTT_password_value1').type = this.checked ? 'text' : 'password'"> Show</label>
             </td>
             <td>$TOOLTIP_MQTT_password</td>
         </tr>
@@ -1318,7 +1324,8 @@
                 <label for=InfluxDB_password_enabled><class id="InfluxDB_password_text" style="color:black;">Password</class></label>
             </td>
             <td>
-                <input type="text" id="InfluxDB_password_value1">
+                <input type="password" autocomplete="new-password" id="InfluxDB_password_value1">
+                <br><label class="showsecret"><input type="checkbox" onchange="document.getElementById('InfluxDB_password_value1').type = this.checked ? 'text' : 'password'"> Show</label>
             </td>
             <td>$TOOLTIP_InfluxDB_password</td>
         </tr>
@@ -1401,7 +1408,8 @@
                 <label for=InfluxDBv2_Token_enabled><class id="InfluxDBv2_Token_text" style="color:black;">Token</class></label>
             </td>
             <td>
-                <input type="text" id="InfluxDBv2_Token_value1">
+                <input type="password" autocomplete="new-password" id="InfluxDBv2_Token_value1">
+                <br><label class="showsecret"><input type="checkbox" onchange="document.getElementById('InfluxDBv2_Token_value1').type = this.checked ? 'text' : 'password'"> Show</label>
             </td>
             <td>$TOOLTIP_InfluxDBv2_Token</td>
         </tr>
@@ -1462,7 +1470,8 @@
                 <label for=Webhook_ApiKey_enabled><class id="Webhook_ApiKey_text" style="color:black;">ApiKey</class></label>
             </td>
             <td>
-                <input required type="text" id="Webhook_ApiKey_value1">
+                <input required type="password" autocomplete="new-password" id="Webhook_ApiKey_value1">
+                <br><label class="showsecret"><input type="checkbox" onchange="document.getElementById('Webhook_ApiKey_value1').type = this.checked ? 'text' : 'password'"> Show</label>
             </td>
             <td>$TOOLTIP_Webhook_ApiKey</td>
         </tr>

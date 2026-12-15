@@ -50,6 +50,7 @@
 		</td>
 	</table>
 
+	<label style="font-size: 14px;"><input type="checkbox" id="showsecrets" onchange="ToggleSecrets(this.checked)"> Show passwords and keys</label>
 	<hr>
 	<button class="button" onclick="saveTextAsFile()">Save Config</button>
 
@@ -67,12 +68,65 @@
             firework.launch('Configuration could not be loaded!', 'danger', 10000);
             return;
         }
-        document.getElementById("inputTextToSave").value = getConfig();
+        secretsShown = false;
+        document.getElementById("showsecrets").checked = false;
+        document.getElementById("inputTextToSave").value = MaskSecrets(getConfig());
+    }
+
+    // Passwords, tokens and API keys are not shown in plain text: the editor shows a placeholder,
+    // the real value is put back when saving (or when "Show passwords and keys" is ticked).
+    var SECRET_MASK = "********";
+    var SECRET_KEY = /^(\s*;?\s*)(password|token|apikey)(\s*=\s*)(.*?)(\s*)$/i;
+    var secretValues = {};
+    var secretsShown = false;
+
+    function ForEachSecretLine(text, callback) {
+        var lines = text.split("\n");
+        var section = "";
+        var count = {};
+        for (var i = 0; i < lines.length; ++i) {
+            var line = lines[i].replace(/\r$/, "");
+            var cr = lines[i].length != line.length ? "\r" : "";
+            var sec = line.match(/^\s*;?\s*(\[[^\]]*\])/);
+            if (sec) {
+                section = sec[1].toUpperCase();
+                continue;
+            }
+            var m = line.match(SECRET_KEY);
+            if (!m || m[4] == "") {
+                continue;
+            }
+            var id = section + "|" + m[2].toLowerCase();
+            count[id] = (count[id] || 0) + 1;
+            var value = callback(id + "|" + count[id], m[4]);
+            lines[i] = m[1] + m[2] + m[3] + value + m[5] + cr;
+        }
+        return lines.join("\n");
+    }
+
+    function MaskSecrets(text) {
+        secretValues = {};
+        return ForEachSecretLine(text, function (id, value) {
+            secretValues[id] = value;
+            return SECRET_MASK;
+        });
+    }
+
+    function UnmaskSecrets(text) {
+        return ForEachSecretLine(text, function (id, value) {
+            return (value == SECRET_MASK && secretValues[id] !== undefined) ? secretValues[id] : value;
+        });
+    }
+
+    function ToggleSecrets(show) {
+        var area = document.getElementById("inputTextToSave");
+        area.value = show ? UnmaskSecrets(area.value) : MaskSecrets(area.value);
+        secretsShown = show;
     }
 
 	async function saveTextAsFile() {
         await FileDeleteOnServer("/config/config.ini", domainname);
-        var textToSave = document.getElementById("inputTextToSave").value;
+        var textToSave = UnmaskSecrets(document.getElementById("inputTextToSave").value);
         if (!await FileSendContent(textToSave, "/config/config.ini", domainname)) {
             firework.launch('Configuration could not be saved!', 'danger', 10000);
             return;
