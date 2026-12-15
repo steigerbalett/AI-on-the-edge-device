@@ -145,14 +145,49 @@ The latest available version can be found on the [Releases page](https://github.
 ## Flashing the ESP32 💾
 Initially, you will have to flash the ESP32 via a USB connection. Later updates are possible directly over the air (OTA using Wi-Fi).
 
-There are different ways to flash your ESP32:
-- ESPtool (command-line tool), see below
-- [ESP Tool (esptool-js)](https://espressif.github.io/esptool-js/) in the browser, without Python
-- Flash Tool from Espressif
+There are two ways to flash your ESP32:
+- [Online in the browser](#flashing-online-in-the-browser-recommended) with Espressif's ESP Tool, nothing to install (recommended)
+- [With esptool on the command line](#flashing-with-esptool-command-line)
 
-The [Web Installer](https://jomjol.github.io/AI-on-the-edge-device/index.html) of the original project installs the upstream firmware with the old partition table, not this fork. It can still be used as a serial console to read the log.
+The [Web Installer](https://jomjol.github.io/AI-on-the-edge-device/index.html) of the original project installs the upstream firmware with the old partition table, not this fork. Do not use it to install this firmware.
 
-See the [documentation](https://jomjol.github.io/AI-on-the-edge-device-docs/Installation/) for more information.
+### Flashing online in the browser (recommended)
+[ESP Tool](https://espressif.github.io/esptool-js/) is Espressif's browser version of esptool. It talks to the ESP32 directly over USB (Web Serial), so nothing has to be installed and no file is uploaded anywhere.
+
+**What you need**
+- **Google Chrome, Microsoft Edge or Opera** on Windows, Linux or macOS. Firefox and Safari do not support Web Serial. Smartphones and tablets do not work.
+- The ESP32-CAM with an **ESP32-CAM-MB USB board** or a **USB-serial adapter** (3.3 V logic, 5 V supply for the board).
+- A USB **data** cable (charging-only cables do not show up as a serial port).
+- Windows: the driver of the USB chip, if the board does not show up as a COM port: [CH340](https://www.wch-ic.com/downloads/CH341SER_EXE.html) (ESP32-CAM-MB) or [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
+- The file `AI-on-the-edge-device__usb-flash-0x0__<version>.bin` from the [Releases page](https://github.com/steigerbalett/AI-on-the-edge-device/releases). It contains bootloader, partition table and firmware in one image.
+
+**Step by step**
+1. **Download** `AI-on-the-edge-device__usb-flash-0x0__<version>.bin` (and `AI-on-the-edge-device__sd-karte-komplett__<version>.zip` for the SD card) from the [Releases page](https://github.com/steigerbalett/AI-on-the-edge-device/releases). Do not unpack the `.bin`.
+2. **Remove the SD card** from the ESP32-CAM while flashing (some boards do not enter download mode with a card inserted).
+3. **Connect the board** to the PC and put it into **download mode**:
+   - ESP32-CAM-MB: hold the **IO0** button, press and release **RST**, release **IO0**. Many MB boards do this automatically, then nothing has to be pressed.
+   - USB-serial adapter: connect **GPIO0 to GND**, then power up or press RST.
+4. Open **[espressif.github.io/esptool-js](https://espressif.github.io/esptool-js/)** in Chrome or Edge.
+5. In the **Program** area, leave **Baudrate** at `921600` and click **Connect**.
+6. The browser shows a list of serial ports. Choose the board (e.g. `USB-SERIAL CH340 (COM5)` or `CP2102 USB to UART`) and click **Connect**. The log below shows `Chip is ESP32-D0WD…` and the flash size when the connection works.
+7. **First installation, or coming from the original firmware:** click **Erase Flash** and wait for `Flash erased`. This removes the old partition table and the OTA selection. Without it, the bootloader may keep starting an old firmware. Your settings are on the SD card and are not affected.
+8. In the file table, set **Flash Address** to **`0x0`** (the default is `0x1000`, which is wrong for the merged image). Click **Choose File** and select `AI-on-the-edge-device__usb-flash-0x0__<version>.bin`. If more rows are shown, delete them so that only this one remains.
+9. Click **Program**. Writing takes about one minute. It is finished when the log shows `Hash of data verified.` and `Leaving...`.
+10. Click **Disconnect**, remove the GPIO0–GND bridge if you used one and press **RST** (or unplug and replug the board).
+11. Check the start (optional): in the **Console** area of the same page click **Connect**, choose the port again, set `115200` baud and press **RST** on the board. The boot log of the firmware appears.
+
+Then prepare the SD card, see [Flashing the SD Card](#flashing-the-sd-card-), insert it and power the board.
+
+**If it does not work**
+- *No port in the list:* driver missing (Windows), charging-only cable, or the port is used by another program (close Arduino IDE, PlatformIO, serial monitors). Linux: your user needs to be in the `dialout` group.
+- *`Failed to connect` / `Timed out waiting for packet header`:* the board is not in download mode (step 3). Repeat step 3 and click **Connect** again.
+- *`Invalid head of packet (0x80)` or errors in the middle of writing:* reload the page and use Baudrate `115200` in step 5, or a shorter cable / another USB port.
+- *Boot loop or brownout after flashing:* the ESP32-CAM needs a stable 5 V supply with at least 500 mA; PC front USB ports and thin cables often are not enough.
+- *The old firmware still starts:* step 7 (Erase Flash) was skipped.
+
+Instead of the merged image the three single files can be added as separate rows (**Add File**): `bootloader` at `0x1000`, `partitions` at `0x8000`, `firmware` at `0x10000`.
+
+Later updates do not need USB: *System → OTA Update* with `AI-on-the-edge-device__update__<version>.zip`.
 
 ### Flashing with esptool (command line)
 [esptool](https://docs.espressif.com/projects/esptool/en/latest/esp32/) is Espressif's official flash tool. It needs Python 3.
@@ -215,13 +250,12 @@ Replace `COM5` with your port. After `Hash of data verified.` press **RST** (and
 
 **7. Check the start (optional)**
 
-The boot log can be read with any serial monitor at 115200 baud, e.g. the console of the [Web Installer](https://jomjol.github.io/AI-on-the-edge-device/index.html) or `py -m serial.tools.miniterm COM5 115200` (Windows; installed together with esptool).
+The boot log can be read with any serial monitor at 115200 baud, e.g. the console of [ESP Tool](https://espressif.github.io/esptool-js/) or `py -m serial.tools.miniterm COM5 115200` (Windows; installed together with esptool).
 
 **Troubleshooting**
 - `Failed to connect to ESP32: No serial data received`: the board is not in download mode (step 3), or the port is wrong or used by another program (close serial monitors).
 - Errors in the middle of writing: use a lower speed, `--baud 115200`, a shorter USB cable or a different USB port.
 - Brownout or boot loops after flashing: the ESP32-CAM needs a stable 5 V supply with at least 500 mA, PC USB ports and thin cables often are not enough.
-- A browser-based alternative without Python is [ESP Tool (esptool-js)](https://espressif.github.io/esptool-js/): *Connect*, add the merged image at `0x0` (or the single files with the addresses from the table above), *Program*.
 
 ---
 
