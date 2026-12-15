@@ -58,6 +58,7 @@ protected:
     void handleLeakParameter(string _decsep, string _param, string _value);
     roi* LeakSourceROI(NumberPost *_number, bool *_analog);
     void CheckLeak(NumberPost *_number);
+    bool LeakIgnoresFlow(NumberPost *_number);
 
     void WriteDataLog(int _index);
 

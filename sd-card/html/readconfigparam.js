@@ -167,6 +167,7 @@ function ParseConfig() {
     ParamAddValue(param, catname, "LeakTime", 1, true, "6");
     ParamAddValue(param, catname, "LeakStillTime", 1, true, "15");
     ParamAddValue(param, catname, "LeakMaxRate", 1, true, "0.002");
+    ParamAddValue(param, catname, "LeakIgnoreFlow", 1, true, "auto");
     // ParamAddValue(param, catname, "IgnoreAllNaN", 1, true, "false");
     ParamAddValue(param, catname, "ErrorMessage");
     ParamAddValue(param, catname, "CheckDigitIncreaseConsistency", 1, true, "false");

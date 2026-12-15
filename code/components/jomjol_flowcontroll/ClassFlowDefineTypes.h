@@ -97,6 +97,7 @@ struct NumberPost {
     float LeakTime;             // setting <NUMBER>.LeakTime in hours
     float LeakStillTime;        // setting <NUMBER>.LeakStillTime in minutes
     float LeakMaxRate;          // setting <NUMBER>.LeakMaxRate: flow (value units / minute) up to which a movement counts as leak flow
+    int LeakIgnoreFlow;         // setting <NUMBER>.LeakIgnoreFlow (LeakMode pixel): 1 = star rule without flow check, 0 = with, -1 = auto (no 4th analog ROI)
     bool Leak = false;          // state: leak suspected
     int64_t leakMovingSinceUs = 0;  // state: start of the current movement without standstill (0 = standing still)
     int64_t leakLastMoveUs = 0;     // state: last detected movement

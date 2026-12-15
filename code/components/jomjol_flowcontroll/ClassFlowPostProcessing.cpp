@@ -677,6 +677,7 @@ void ClassFlowPostProcessing::SetNumberParameterDefaults(NumberPost *_number) {
     _number->LeakTime = 6;              // hours
     _number->LeakStillTime = 15;        // minutes
     _number->LeakMaxRate = 0.002;       // value units per minute (m³: 2 l/min)
+    _number->LeakIgnoreFlow = -1;       // auto
 }
 
 /* <NUMBER>.LeakDetection / LeakSource / LeakMode / LeakTime / LeakStillTime */
@@ -714,6 +715,9 @@ void ClassFlowPostProcessing::handleLeakParameter(string _decsep, string _param,
         }
         else if ((_param == "LEAKMAXRATE") && isStringNumeric(_value) && (std::stof(_value) > 0)) {
             NUMBERS[j]->LeakMaxRate = std::stof(_value);
+        }
+        else if (_param == "LEAKIGNOREFLOW") {
+            NUMBERS[j]->LeakIgnoreFlow = (toUpper(_value) == "AUTO") ? -1 : (alphanumericToBoolean(_value) ? 1 : 0);
         }
     }
 }
@@ -754,7 +758,8 @@ roi* ClassFlowPostProcessing::LeakSourceROI(NumberPost *_number, bool *_analog) 
    while a leak runs does not reset the detection, its time only does not count as leak flow.
    LeakMode value: the reading of the ROI changed by at least 0.2 (a digit of a class11 model by 1) since the last
    detected movement. LeakMode pixel: the ROI image differs from the previous round (turning star; it shows only
-   that something flows, the amount comes from the value of the number). */
+   that something flows, the amount comes from the value of the number). LeakIgnoreFlow (pixel only): star rule
+   without flow check, every round in a movement phase counts, i.e. a star turning for LeakTime is a leak. */
 void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
     if (!_number->LeakDetection) {
         _number->Leak = false;
@@ -821,6 +826,12 @@ void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
     bool rateKnown = (_number->ReturnRateValue.length() > 0);
     bool smallFlow = rateKnown && (fabs(_number->FlowRateAct) <= _number->LeakMaxRate);
 
+    // star rule without flow check (LeakMode pixel): every movement of the star counts as leak flow. Auto: on if the
+    // number has no 4th analog ROI, its value is then too coarse to tell a leak from regular consumption
+    if (_number->LeakPixel && LeakIgnoresFlow(_number)) {
+        smallFlow = true;
+    }
+
     if (moved) {
         if (_number->leakMovingSinceUs == 0 || (now - _number->leakLastMoveUs) > still) {
             _number->leakMovingSinceUs = now;   // new movement after a standstill
@@ -853,6 +864,13 @@ void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, _number->name + ": leak warning cleared, " + source + " is standing still");
     }
     _number->Leak = leak;
+}
+
+bool ClassFlowPostProcessing::LeakIgnoresFlow(NumberPost *_number) {
+    if (_number->LeakIgnoreFlow >= 0) {
+        return _number->LeakIgnoreFlow == 1;
+    }
+    return (_number->analog_roi == NULL) || (_number->analog_roi->ROI.size() < 4);
 }
 
 /* Hours with movement at a small flow since the last standstill */

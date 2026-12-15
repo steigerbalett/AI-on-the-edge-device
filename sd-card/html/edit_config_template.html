@@ -1086,7 +1086,7 @@
                 <label><class id="PostProcessing_LeakMode_text" style="color:black;">Leak Mode</class></label>
             </td>
             <td>
-                <select id="PostProcessing_LeakMode_value1">
+                <select id="PostProcessing_LeakMode_value1" onchange="UpdateLeakIgnoreFlow(-1)">
                     <option value="value" selected>reading of the ROI (value)</option>
                     <option value="pixel">image change, e.g. star (pixel)</option>
                 </select>
@@ -1122,6 +1122,17 @@
                 <input required type="number" id="PostProcessing_LeakMaxRate_value1" size="13" min="0" step="any" value="0.002"> Unit/min
             </td>
             <td>$TOOLTIP_PostProcessing_NUMBER.LeakMaxRate</td>
+        </tr>
+
+        <tr>
+            <td class="indent2">
+                <label for="PostProcessing_LeakIgnoreFlow_value1"><class id="PostProcessing_LeakIgnoreFlow_text" style="color:black;">Star Rule without Flow Check</class></label>
+            </td>
+            <td>
+                <input type="checkbox" id="PostProcessing_LeakIgnoreFlow_value1">
+                <label for="PostProcessing_LeakIgnoreFlow_value1">only for Leak Mode "pixel"</label>
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakIgnoreFlow</td>
         </tr>
         <!-------------
         <tr>
@@ -1996,6 +2007,22 @@ function InitIndivParameter() {
     _indexMQTTIdx.selectedIndex = 0;
 }
 
+/* Leak detection: "auto" (default) of the star rule without flow check is on if the number has no 4th analog ROI,
+   the checkbox shows the resulting state and is only usable in Leak Mode "pixel" */
+function UpdateLeakIgnoreFlow(_number) {
+    var box = document.getElementById("PostProcessing_LeakIgnoreFlow_value1");
+    var mode = document.getElementById("PostProcessing_LeakMode_value1");
+    if (!box || !mode) {
+        return;
+    }
+    if ((_number > -1) && NUMBERS[_number] && NUMBERS[_number]["PostProcessing"] &&
+        NUMBERS[_number]["PostProcessing"]["LeakIgnoreFlow"] &&
+        String(NUMBERS[_number]["PostProcessing"]["LeakIgnoreFlow"]["value1"]).toLowerCase() == "auto") {
+        box.checked = (NUMBERS[_number]["analog"] || []).length < 4;
+    }
+    box.disabled = (mode.value != "pixel");
+}
+
 function UpdateInputIndividual(sel) {
     if (NUNBERSAkt != -1) {
         // ReadParameter(param, "PostProcessing", "PreValueUse", false, NUNBERSAkt);
@@ -2014,6 +2041,7 @@ function UpdateInputIndividual(sel) {
         ReadParameter(param, "PostProcessing", "LeakTime", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakMaxRate", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakIgnoreFlow", false, NUNBERSAkt);
         // ReadParameter(param, "PostProcessing", "IgnoreAllNaN", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "AllowNegativeRates", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "CheckDigitIncreaseConsistency", false, NUNBERSAkt);
@@ -2042,6 +2070,8 @@ function UpdateInputIndividual(sel) {
     WriteParameter(param, category, "PostProcessing", "LeakTime", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakMaxRate", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakIgnoreFlow", false, NUNBERSAkt);
+    UpdateLeakIgnoreFlow(NUNBERSAkt);
     // WriteParameter(param, category, "PostProcessing", "IgnoreAllNaN", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "AllowNegativeRates", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "CheckDigitIncreaseConsistency", false, NUNBERSAkt);
@@ -3132,7 +3162,7 @@ function WriteParameter(_param, _category, _cat, _name, _optional, _number = -1)
                 }
             }
             else if ((element.getAttribute("type") != null) && (element.getAttribute("type").toLowerCase() == "checkbox")) {
-                element.checked = NUMBERS[_number][_cat][_name]["value"+j] == "true";
+                element.checked = String(NUMBERS[_number][_cat][_name]["value"+j]).toLowerCase() == "true";
             }
             else {
                 element.value = NUMBERS[_number][_cat][_name]["value"+j];

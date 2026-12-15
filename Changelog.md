@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- Leak detection, `LeakMode = pixel`: star rule without flow check (`<NUMBER>.LeakIgnoreFlow`, checkbox on the config page): a star turning for `LeakTime` without a standstill is a leak. Default `auto`: on if the number has no 4th analog ROI
 - Leak detection tells a leak from regular consumption: besides the continuous movement of the source, at least half of `LeakTime` the meter must have moved at a small flow (`<NUMBER>.LeakMaxRate`, default 0.002 unit/min = 2 l/min for m³). Long regular consumption (garden, washing) is no longer reported, a tap opened during a leak does not reset the detection. Important for `LeakMode = pixel`: the star shows only that something flows, the amount comes from the value
 - Leak detection per number (`<NUMBER>.LeakDetection`, default off): a leak is suspected if the source ROI has been moving for `LeakTime` (default 6 h) without a standstill of `LeakStillTime` (default 15 min). Source: the finest ROI of the number or any ROI (`LeakSource`, also of another number, e.g. a covered pointer or the turning star); `LeakMode = value` (reading changes) or `pixel` (ROI image differs from the previous round). Reported via MQTT (`<number>/leak`, field `leak` in `json`), Home Assistant binary sensor "Leak" (moisture), REST `/json`, Webhook, log and Overview page
 - Overview: System Info shows the duration of the last round (`/info?type=RoundTime`, ms)
