@@ -30,6 +30,7 @@ void DeleteMainFlowTask(void);
 bool isSetupModusActive(void);
 
 int getCountFlowRounds(void);
+int getLastRoundTimeMs(void);   // -1 until the first round is complete
 
 #ifdef ENABLE_MQTT
 esp_err_t MQTTCtrlFlowStart(std::string _topic);

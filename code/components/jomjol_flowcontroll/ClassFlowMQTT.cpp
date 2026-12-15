@@ -357,6 +357,9 @@ bool ClassFlowMQTT::doFlow(string zwtime)
             if (resulttimestamp.length() > 0)
                 success |= MQTTPublish(namenumber + "timestamp", resulttimestamp, qos, SetRetainFlag);
 
+            if ((*NUMBERS)[i]->LeakDetection) // leak detection: "true" while a leak is suspected (Home Assistant: binary sensor "Leak")
+                success |= MQTTPublish(namenumber + "leak", (*NUMBERS)[i]->Leak ? "true" : "false", qos, SetRetainFlag);
+
             std::string json = flowpostprocessing->getJsonFromNumber(i, "\n");
             if (!publishRawValue) {
                 json = removeJsonField(json, "raw");

@@ -15,6 +15,7 @@
 #include "time_sntp.h"
 
 #include "esp_log.h"
+#include "esp_timer.h"
 
 #include "../../include/defines.h"
 #include "Helper.h"
@@ -75,6 +76,11 @@ string ClassFlowPostProcessing::getJsonFromNumber(int i, std::string _lineend) {
     }
     else {
         json += "    \"rate\": \"\"," + _lineend;
+    }
+
+    if (NUMBERS[i]->LeakDetection) {
+        json += "    \"leak\": " + std::string(NUMBERS[i]->Leak ? "true" : "false") + "," + _lineend;
+        json += "    \"leak_moving_hours\": " + RundeOutput(getLeakMovingHours(NUMBERS[i]), 1) + "," + _lineend;
     }
 
     json += "    \"timestamp\": \"" + NUMBERS[i]->timeStamp + "\"" + _lineend;
@@ -664,6 +670,170 @@ void ClassFlowPostProcessing::SetNumberParameterDefaults(NumberPost *_number) {
     _number->DigitToDigitTransitionStart=Digit_Transition_Area_Forward;
     _number->ContinuousLastDigit = false;
     _number->ChangeRateThreshold = 1;   // 2 held back real changes of up to 2 steps of the last digit
+    _number->LeakDetection = false;
+    _number->LeakSource = "";
+    _number->LeakPixel = false;
+    _number->LeakTime = 6;              // hours
+    _number->LeakStillTime = 15;        // minutes
+}
+
+/* <NUMBER>.LeakDetection / LeakSource / LeakMode / LeakTime / LeakStillTime */
+void ClassFlowPostProcessing::handleLeakParameter(string _decsep, string _param, string _value) {
+    string _digit = "default";
+    int _pospunkt = _decsep.find_first_of(".");
+    if (_pospunkt > -1) {
+        _digit = _decsep.substr(0, _pospunkt);
+    }
+
+    _value = trim(_value);
+    if (_value.length() >= 2 && _value.front() == '"' && _value.back() == '"') {
+        _value = _value.substr(1, _value.length() - 2);
+    }
+
+    for (int j = 0; j < NUMBERS.size(); ++j) {
+        if ((_digit != "default") && (NUMBERS[j]->name != _digit)) {
+            continue;
+        }
+
+        if (_param == "LEAKDETECTION") {
+            NUMBERS[j]->LeakDetection = alphanumericToBoolean(_value);
+        }
+        else if (_param == "LEAKSOURCE") {
+            NUMBERS[j]->LeakSource = _value;
+        }
+        else if (_param == "LEAKMODE") {
+            NUMBERS[j]->LeakPixel = (toUpper(_value) == "PIXEL");
+        }
+        else if ((_param == "LEAKTIME") && isStringNumeric(_value) && (std::stof(_value) > 0)) {
+            NUMBERS[j]->LeakTime = std::stof(_value);
+        }
+        else if ((_param == "LEAKSTILLTIME") && isStringNumeric(_value) && (std::stof(_value) > 0)) {
+            NUMBERS[j]->LeakStillTime = std::stof(_value);
+        }
+    }
+}
+
+/* Source ROI of the leak detection: LeakSource (any digit or analog ROI, also of another number) or the finest
+   ROI of the number (last analog pointer, without pointers the last digit) */
+roi* ClassFlowPostProcessing::LeakSourceROI(NumberPost *_number, bool *_analog) {
+    roi *r = NULL;
+
+    if (_number->LeakSource.length() > 0) {
+        if (flowAnalog && (r = flowAnalog->FindROI(_number->LeakSource)) != NULL) {
+            *_analog = true;
+            return r;
+        }
+        if (flowDigit && (r = flowDigit->FindROI(_number->LeakSource)) != NULL) {
+            *_analog = false;
+            return r;
+        }
+        return NULL;
+    }
+
+    if (_number->analog_roi && _number->analog_roi->ROI.size() > 0) {
+        *_analog = true;
+        return _number->analog_roi->ROI.back();
+    }
+    if (_number->digit_roi && _number->digit_roi->ROI.size() > 0) {
+        *_analog = false;
+        return _number->digit_roi->ROI.back();
+    }
+    return NULL;
+}
+
+/* Leak detection, once per round: a leak is suspected if the source ROI moved continuously, without a standstill
+   of at least LeakStillTime, for LeakTime. Normal consumption has pauses (night), a dripping tap or a running
+   toilet does not. LeakMode value: the reading of the ROI changed by at least 0.2 (a digit of a class11 model by 1)
+   since the last detected movement. LeakMode pixel: the ROI image differs from the previous round (turning star). */
+void ClassFlowPostProcessing::CheckLeak(NumberPost *_number) {
+    if (!_number->LeakDetection) {
+        _number->Leak = false;
+        _number->leakMovingSinceUs = 0;
+        return;
+    }
+
+    bool analog = false;
+    roi *r = LeakSourceROI(_number, &analog);
+    string source = (r != NULL) ? r->name : "";
+    if (source != _number->leakSourceName) {
+        _number->leakSourceName = source;
+        _number->leakAnchor = -1;
+        if (r == NULL) {
+            LogFile.WriteToFile(ESP_LOG_WARN, TAG, _number->name + ": leak detection - ROI \"" + _number->LeakSource + "\" not found");
+        }
+    }
+    if (r == NULL) {
+        return;
+    }
+
+    int64_t now = esp_timer_get_time();
+    bool moved = false;
+
+    if (_number->LeakPixel) {
+        moved = r->motionKnown && r->moved;
+    }
+    else {
+        float reading = -1;
+        float step = 0.2;
+        if (!analog && flowDigit && flowDigit->getCNNType() == Digit) {
+            reading = (r->result_klasse >= 0 && r->result_klasse < 10) ? r->result_klasse : -1;
+            step = 1;
+        }
+        else if (r->result_float >= 0 && r->result_float < 10.05) {
+            reading = r->result_float;
+        }
+
+        if (reading >= 0) {
+            if (_number->leakAnchor < 0) {
+                _number->leakAnchor = reading;
+            }
+            else {
+                float d = fabsf(reading - _number->leakAnchor);
+                d = std::min(d, 10 - d);    // 9.9 -> 0.1 is a movement of 0.2
+                if (d >= step - 0.01) {
+                    moved = true;
+                    _number->leakAnchor = reading;
+                }
+            }
+        }
+    }
+
+    // a standstill must be longer than the time between two rounds, otherwise every round would look like one
+    int64_t still = (int64_t)(_number->LeakStillTime * 60e6);
+    if (_number->leakLastCheckUs > 0) {
+        still = std::max(still, (int64_t)(2.5 * (now - _number->leakLastCheckUs)));
+    }
+    _number->leakLastCheckUs = now;
+
+    if (moved) {
+        if (_number->leakMovingSinceUs == 0 || (now - _number->leakLastMoveUs) > still) {
+            _number->leakMovingSinceUs = now;
+        }
+        _number->leakLastMoveUs = now;
+    }
+    else if (_number->leakMovingSinceUs != 0 && (now - _number->leakLastMoveUs) > still) {
+        _number->leakMovingSinceUs = 0;     // standstill
+    }
+
+    bool leak = (_number->leakMovingSinceUs != 0) && ((now - _number->leakMovingSinceUs) >= (int64_t)(_number->LeakTime * 3600e6));
+
+    if (leak && !_number->Leak) {
+        LogFile.WriteToFile(ESP_LOG_WARN, TAG, _number->name + ": LEAK suspected - " + source + " has been moving for " +
+                            RundeOutput((now - _number->leakMovingSinceUs) / 3600e6, 1) + " h without a standstill of " +
+                            RundeOutput(_number->LeakStillTime, 0) + " min");
+    }
+    else if (!leak && _number->Leak) {
+        LogFile.WriteToFile(ESP_LOG_INFO, TAG, _number->name + ": leak warning cleared, " + source + " is standing still");
+    }
+    _number->Leak = leak;
+}
+
+/* Hours of continuous movement of the leak source (0 = standing still), for the web UI and MQTT json */
+float ClassFlowPostProcessing::getLeakMovingHours(NumberPost *_number) {
+    if (!_number->LeakDetection || _number->leakMovingSinceUs == 0) {
+        return 0;
+    }
+    return (esp_timer_get_time() - _number->leakMovingSinceUs) / 3600e6;
 }
 
 /* Parameter lines of the [PostProcessing] section (shared by the first load and the reload without reboot) */
@@ -724,6 +894,10 @@ void ClassFlowPostProcessing::ParseParameterLines(FILE* pfile, string& aktparamg
 
         if ((toUpper(_param) == "CONTINUOUSLASTDIGIT") && (splitted.size() > 1)) {
             handleContinuousLastDigit(splitted[0], splitted[1]);
+        }
+
+        if ((toUpper(_param).rfind("LEAK", 0) == 0) && (splitted.size() > 1)) {
+            handleLeakParameter(splitted[0], toUpper(_param), splitted[1]);
         }
 
         if ((toUpper(_param) == "PREVALUEAGESTARTUP") && (splitted.size() > 1)) {
@@ -1203,6 +1377,10 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
         string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText;
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, _zw);
         WriteDataLog(j);
+    }
+
+    for (NumberPost *number : NUMBERS) {
+        CheckLeak(number);
     }
 
     SavePreValue();

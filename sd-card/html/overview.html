@@ -73,7 +73,7 @@
 	<table class="tg">
 		<tr>
 			<th class="th">Value</th>
-			<td class="tg-1" rowspan="13">
+			<td class="tg-1" rowspan="15">
 				<div id="viewswitch" style="padding-left: 5px; padding-bottom: 5px;">
 					<label><input type="radio" name="view" value="meter" onchange="SetView(this.value)"> Meter</label>
 					<label style="padding-left: 10px;"><input type="radio" name="view" value="image" onchange="SetView(this.value)"> Camera image</label>
@@ -116,6 +116,14 @@
 				<div id="error"></div>
 			</td>
 		</tr>
+		<tr id="leakrow1" style="display:none">
+			<th class="th">Leak Detection</th>
+		</tr>
+		<tr id="leakrow2" style="display:none">
+			<td class="tg-2">
+				<div id="leak"></div>
+			</td>
+		</tr>
 		<tr>
 			<th class="th">Process State</th>
 		</tr>
@@ -137,6 +145,7 @@
 					<span id="uptime" ></span>
 					<span id="round" ></span>
 				</div>
+				<div id="roundtime" ></div>
 			</td>
 		</tr>
 	</table>
@@ -159,8 +168,8 @@
 		var fastPreviewStart = 0;
 
 		$(document).ready(function() {
-			LoadData();
 			SetView(StoredView());
+			LoadData();
 		});
 
 		/* ---------- View: meter drawing (SVG) or camera image ---------- */
@@ -209,7 +218,11 @@
 					if (this.responseText != meterLast) {
 						meterLast = this.responseText;
 						try {
-							DrawMeter(JSON.parse(this.responseText));
+							var data = JSON.parse(this.responseText);
+							DrawMeter(data);
+							ShowLeak(data);
+							loadRoundTime();
+							loadRoundCounter();
 						}
 						catch (e) {
 							$('#meterstate').html("Invalid data from the device");
@@ -225,6 +238,39 @@
 				else {
 					$('#meterstate').html(this.status == 403 ? "Waiting for the flow to start ..." : "No connection");
 					meterTimer = setTimeout(LoadMeter, 5000);
+				}
+			};
+			xhttp.open("GET", getDomainname() + '/roi.json?' + Date.now(), true);
+			xhttp.send();
+		}
+
+		// Leak detection state of every number with <NUMBER>.LeakDetection = true
+		function ShowLeak(data) {
+			var numbers = (data.numbers || []).filter(function(n) { return typeof n.leak === "boolean"; });
+			document.getElementById("leakrow1").style.display = numbers.length ? "" : "none";
+			document.getElementById("leakrow2").style.display = numbers.length ? "" : "none";
+			var out = "";
+			numbers.forEach(function(n) {
+				var name = (n.name == "default" || numbers.length == 1) ? "" : SvgEscape(n.name) + ": ";
+				if (n.leak) {
+					out += '<div style="color:#c00; font-weight:bold">' + name + "LEAK SUSPECTED - " + SvgEscape(n.leakSource) +
+						" has been moving for " + n.leakMovingHours + " h without a standstill</div>";
+				}
+				else if (n.leakMovingHours > 0) {
+					out += "<div>" + name + "No leak (" + SvgEscape(n.leakSource) + " moving for " + n.leakMovingHours + " h, warning after " + n.leakTime + " h)</div>";
+				}
+				else {
+					out += "<div>" + name + "No leak (" + SvgEscape(n.leakSource) + " standing still)</div>";
+				}
+			});
+			document.getElementById("leak").innerHTML = out;
+		}
+
+		function LoadLeak() {
+			var xhttp = new XMLHttpRequest();
+			xhttp.onreadystatechange = function() {
+				if (this.readyState == 4 && this.status == 200) {
+					try { ShowLeak(JSON.parse(this.responseText)); } catch (e) {}
 				}
 			};
 			xhttp.open("GET", getDomainname() + '/roi.json?' + Date.now(), true);
@@ -409,6 +455,27 @@
 			loadRSSI();
 			loadUptime();
 			loadRoundCounter();
+			loadRoundTime();
+			if (view == "image") {
+				LoadLeak();
+			}
+		}
+
+		function loadRoundTime() {
+			var xhttp = new XMLHttpRequest();
+			xhttp.onreadystatechange = function() {
+				if (this.readyState == 4 && this.status == 200) {
+					var ms = parseInt(xhttp.responseText);
+					if (!isNaN(ms) && ms >= 0) {
+						$('#roundtime').html("Last round: " + (ms / 1000).toFixed(2) + " s");
+					}
+					else if (!isNaN(ms)) {
+						$('#roundtime').html("Last round: first round not complete yet");
+					}
+				}
+			}
+			xhttp.open("GET", domainname + '/info?type=RoundTime', true);
+			xhttp.send();
 		}
 
 		function LoadROIImage(){

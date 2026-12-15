@@ -23,6 +23,11 @@ struct roi {
     int reuseRounds = 0;
     bool lastValid = false;     // last real evaluation gave a usable result
     bool reuse = false;         // this round: keep the previous result
+    // Leak detection (LeakMode = pixel): ROI image of the previous round (PSRAM) and whether it changed since then
+    uint8_t *prevInput = nullptr;
+    int prevSize = 0;
+    bool motionKnown = false;   // a previous image existed, "moved" is valid
+    bool moved = false;         // image differs from the previous round
 };
 
 /**
@@ -84,6 +89,19 @@ struct NumberPost {
     string MeasurementV2;       // influxdbMeasurementName_v2; Name of the Measurement in InfluxDBv2
 
     bool isExtendedResolution;  // extendResolution; Adds the decimal place of the least significant analog ROI to the value
+
+    // Leak detection: the source ROI moves continuously (no standstill of LeakStillTime) for LeakTime
+    bool LeakDetection;         // setting <NUMBER>.LeakDetection
+    string LeakSource;          // setting <NUMBER>.LeakSource: ROI "number.roi" or "roi"; empty = finest ROI of this number
+    bool LeakPixel;             // setting <NUMBER>.LeakMode = pixel: compare the ROI image with the previous round
+    float LeakTime;             // setting <NUMBER>.LeakTime in hours
+    float LeakStillTime;        // setting <NUMBER>.LeakStillTime in minutes
+    bool Leak = false;          // state: leak suspected
+    int64_t leakMovingSinceUs = 0;  // state: start of the current movement without standstill (0 = standing still)
+    int64_t leakLastMoveUs = 0;     // state: last detected movement
+    int64_t leakLastCheckUs = 0;    // state: last evaluation (the standstill must be longer than the round interval)
+    float leakAnchor = -1;          // state: reading at the last detected movement (LeakMode = value)
+    string leakSourceName;          // state: ROI used (for log and web UI)
 
     general *digit_roi;         // digitRoi; set of digit ROIs for the sequence
     general *analog_roi;        // analogRoi; set of analog ROIs for the sequence

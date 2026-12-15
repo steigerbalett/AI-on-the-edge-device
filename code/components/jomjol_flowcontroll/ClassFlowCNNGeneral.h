@@ -63,6 +63,7 @@ public:
     string getReadout(int _analog, bool _extendedResolution = false, int prev = -1, float _before_narrow_Analog = -1, float AnalogToDigitTransitionStart=9.2, bool ContinuousLastDigit = false, float DigitToDigitTransitionStart=Digit_Transition_Area_Forward); 
 
     string getReadoutRawString(int _analog);  
+    roi* FindROI(const string &_name);   // "number.roi" or "roi"
     string getROIJson(); // position and last result of every ROI, for the meter drawing of the Overview page
 
     void DrawROI(CImageBasis *_zw); 

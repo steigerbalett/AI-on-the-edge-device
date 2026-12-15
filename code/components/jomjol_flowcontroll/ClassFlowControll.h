@@ -46,6 +46,7 @@ protected:
 	std::mutex statusMutex;	// status is written by the flow task and read by HTTP handlers
 	void setStatus(const std::string &_status, const std::string &_statusWithTime);
 	int aktRunNr;
+	volatile int lastRoundMs = -1;	// duration of the last complete round (System Info, /info?type=RoundTime)
 	std::string configFile;
 	std::map<std::string, uint32_t> configSectionHashes;	// config.ini as it was loaded, per section
 	std::map<std::string, std::string> configSectionNames;	// section name as written in config.ini (for messages)
@@ -68,6 +69,7 @@ public:
 	bool ReadParameter(FILE* pfile, string& aktparamgraph);	
 	string getJSON();
 	string getROIJson();
+	int getLastRoundMs() { return lastRoundMs; }
 	const std::vector<NumberPost*> &getNumbers();
 	string getNumbersName();
 

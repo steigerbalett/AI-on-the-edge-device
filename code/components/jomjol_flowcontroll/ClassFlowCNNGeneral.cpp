@@ -50,6 +50,8 @@ ClassFlowCNNGeneral::~ClassFlowCNNGeneral()
             if (region == NULL) continue;
             heap_caps_free(region->refInput);
             region->refInput = NULL;
+            heap_caps_free(region->prevInput);
+            region->prevInput = NULL;
             delete region->image;
             region->image = NULL;
             delete region->image_org;
@@ -828,6 +830,32 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
 
     string logPath = CreateLogFolder(time);
 
+    // Leak detection (LeakMode = pixel): did the ROI image change since the previous round? A turning star or a
+    // slowly moving pointer changes from round to round, camera noise and exposure changes do not count (roiCompare)
+    for (general *sequence : GENERAL) {
+        for (roi *r : sequence->ROI) {
+            r->motionKnown = false;
+            r->moved = false;
+            CImageBasis *img = r->image;
+            if (img == NULL || img->rgb_image == NULL) {
+                continue;
+            }
+            int size = img->width * img->height * img->channels;
+            if (r->prevInput != NULL && r->prevSize == size) {
+                r->moved = !roiUnchanged(roiCompare(r->prevInput, img->rgb_image, size, img->channels));
+                r->motionKnown = true;
+            }
+            else {
+                heap_caps_free(r->prevInput);
+                r->prevInput = static_cast<uint8_t*>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+                r->prevSize = (r->prevInput != NULL) ? size : 0;
+            }
+            if (r->prevInput != NULL) {
+                memcpy(r->prevInput, img->rgb_image, size);
+            }
+        }
+    }
+
     // Skip unchanged ROIs: decide before the model is loaded, so a round without changes needs no network at all
     int roiTotal = 0, roiReused = 0;
     roiDiffs = "";
@@ -1254,6 +1282,30 @@ void ClassFlowCNNGeneral::UpdateNameNumbers(std::vector<std::string> *_name_numb
 /* One JSON object per ROI: number, name, type, position/size in the aligned image and the last result
  * ("value": null if the ROI could not be read). Analog pointers: 0.0 .. 9.9, digits: 0 .. 9 (class11)
  * or 0.0 .. 9.9 (dig-class100 / dig-cont, the fraction shows how far the wheel has turned). */
+/* ROI by name: "number.roi" or only "roi" (first match), NULL if not found */
+roi* ClassFlowCNNGeneral::FindROI(const string &_name)
+{
+    string number = "";
+    string name = _name;
+    size_t dot = _name.find('.');
+    if (dot != string::npos) {
+        number = _name.substr(0, dot);
+        name = _name.substr(dot + 1);
+    }
+
+    for (general *sequence : GENERAL) {
+        if (sequence == NULL || (number.length() > 0 && sequence->name != number)) {
+            continue;
+        }
+        for (roi *r : sequence->ROI) {
+            if (r != NULL && r->name == name) {
+                return r;
+            }
+        }
+    }
+    return NULL;
+}
+
 string ClassFlowCNNGeneral::getROIJson()
 {
     string out = "";

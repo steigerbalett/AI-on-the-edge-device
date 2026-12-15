@@ -353,6 +353,13 @@ esp_err_t info_get_handler(httpd_req_t *req)
         httpd_resp_sendstr(req, zw.c_str());
         return ESP_OK;        
     }
+    else if (_task.compare("RoundTime") == 0)
+    {
+        char formated[16] = "";
+        snprintf(formated, sizeof(formated), "%d", getLastRoundTimeMs());
+        httpd_resp_sendstr(req, formated);
+        return ESP_OK;
+    }
     else if (_task.compare("Round") == 0)
     {
         char formated[10] = "";    

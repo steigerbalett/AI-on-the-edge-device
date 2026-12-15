@@ -193,6 +193,11 @@ int getCountFlowRounds(void)
     return countRounds;
 }
 
+int getLastRoundTimeMs(void)
+{
+    return flowctrl.getLastRoundMs();
+}
+
 esp_err_t GetJPG(std::string _filename, httpd_req_t *req)
 {
     return flowctrl.GetJPGStream(_filename, req);

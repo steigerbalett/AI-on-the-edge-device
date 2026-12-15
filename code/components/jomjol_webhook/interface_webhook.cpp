@@ -57,6 +57,9 @@ bool WebhookPublish(std::vector<NumberPost*>* numbers)
         cJSON_AddStringToObject(json, "rate", (*numbers)[i]->ReturnRateValue.c_str());
         cJSON_AddStringToObject(json, "changeAbsolute", (*numbers)[i]->ReturnChangeAbsolute.c_str());
         cJSON_AddStringToObject(json, "error", (*numbers)[i]->ErrorMessageText.c_str());
+        if ((*numbers)[i]->LeakDetection) {
+            cJSON_AddBoolToObject(json, "leak", (*numbers)[i]->Leak);
+        }
         
         cJSON_AddItemToArray(jsonArray, json);
 

@@ -1057,6 +1057,62 @@
             </td>
             <td>$TOOLTIP_PostProcessing_NUMBER.IgnoreLeadingNaN</td>
         </tr>
+
+        <tr>
+            <td class="indent2" style="padding-top:15px">
+                <label><class id="PostProcessing_LeakDetection_text" style="color:black;">Leak Detection</class></label>
+            </td>
+            <td style="padding-top:15px">
+                <select id="PostProcessing_LeakDetection_value1">
+                    <option value="true">enabled (true)</option>
+                    <option value="false" selected>disabled (false)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakDetection</td>
+        </tr>
+
+        <tr>
+            <td class="indent2">
+                <label><class id="PostProcessing_LeakSource_text" style="color:black;">Leak Source ROI</class></label>
+            </td>
+            <td>
+                <input type="text" id="PostProcessing_LeakSource_value1" size="13" placeholder="finest ROI" pattern="[A-Za-z0-9_\-]*(\.[A-Za-z0-9_\-]+)?">
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakSource</td>
+        </tr>
+
+        <tr>
+            <td class="indent2">
+                <label><class id="PostProcessing_LeakMode_text" style="color:black;">Leak Mode</class></label>
+            </td>
+            <td>
+                <select id="PostProcessing_LeakMode_value1">
+                    <option value="value" selected>reading of the ROI (value)</option>
+                    <option value="pixel">image change, e.g. star (pixel)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakMode</td>
+        </tr>
+
+        <tr>
+            <td class="indent2">
+                <label><class id="PostProcessing_LeakTime_text" style="color:black;">Leak Time</class></label>
+            </td>
+            <td>
+                <input required type="number" id="PostProcessing_LeakTime_value1" size="13" min="0.5" max="72" step="0.5" value="6"> h
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakTime</td>
+        </tr>
+
+        <tr>
+            <td class="indent2">
+                <label><class id="PostProcessing_LeakStillTime_text" style="color:black;">Leak Standstill Time</class></label>
+            </td>
+            <td>
+                <input required type="number" id="PostProcessing_LeakStillTime_value1" size="13" min="1" max="720" step="1" value="15"> min
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.LeakStillTime</td>
+        </tr>
         <!-------------
         <tr>
             <td class="indent2">
@@ -1942,6 +1998,11 @@ function UpdateInputIndividual(sel) {
         ReadParameter(param, "PostProcessing", "MaxRateType", true, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "ExtendedResolution", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "IgnoreLeadingNaN", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakDetection", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakSource", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakMode", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakTime", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);
         // ReadParameter(param, "PostProcessing", "IgnoreAllNaN", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "AllowNegativeRates", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "CheckDigitIncreaseConsistency", false, NUNBERSAkt);
@@ -1964,6 +2025,11 @@ function UpdateInputIndividual(sel) {
     WriteParameter(param, category, "PostProcessing", "MaxRateType", true, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "ExtendedResolution", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "IgnoreLeadingNaN", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakDetection", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakSource", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakMode", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakTime", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "LeakStillTime", false, NUNBERSAkt);
     // WriteParameter(param, category, "PostProcessing", "IgnoreAllNaN", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "AllowNegativeRates", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "CheckDigitIncreaseConsistency", false, NUNBERSAkt);

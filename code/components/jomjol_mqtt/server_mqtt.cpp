@@ -87,7 +87,7 @@ bool sendHomeAssistantDiscoveryTopic(std::string group, std::string field,
         name = group + " " + name;
     }
 
-    if (field == "problem") { // Special case: Binary sensor which is based on error topic
+    if ((field == "problem") || (field == "leak")) { // Special case: Binary sensor
         component = "binary_sensor";
     }
     else if (field == "flowstart") { // Special case: Button
@@ -137,6 +137,10 @@ bool sendHomeAssistantDiscoveryTopic(std::string group, std::string field,
         }
     }
 
+    if (field == "leak") { // Binary sensor of the leak detection, the topic sends "true" / "false"
+        payload += "\"payload_on\": \"true\",\"payload_off\": \"false\",";
+    }
+
     if (unit != "") {
         payload += "\"unit_of_meas\": \"" + unit + "\",";
     }
@@ -173,13 +177,13 @@ bool sendHomeAssistantDiscoveryTopic(std::string group, std::string field,
 
 /* Removes a discovery entity again: an empty retained config message deletes it in Home Assistant
    (topic as in sendHomeAssistantDiscoveryTopic, only for plain sensors) */
-static bool removeHomeAssistantDiscoveryTopic(std::string group, std::string field, int qos) {
+static bool removeHomeAssistantDiscoveryTopic(std::string group, std::string field, int qos, std::string component = "sensor") {
     std::string configTopic = field;
     if (group != "" && (*NUMBERS).size() > 1) {
         configTopic = group + "_" + field;
     }
     std::string node_id = createNodeId(maintopic);
-    return MQTTPublish("homeassistant/sensor/" + node_id + "/" + configTopic + "/config", "", qos, true);
+    return MQTTPublish("homeassistant/" + component + "/" + node_id + "/" + configTopic + "/config", "", qos, true);
 }
 
 bool MQTThomeassistantDiscovery(int qos) {  
@@ -247,6 +251,12 @@ bool MQTThomeassistantDiscovery(int qos) {
         allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "timestamp",                  "Timestamp",                            "clock-time-eight-outline",  "",                    "timestamp",       "",                 "diagnostic",     qos);
         allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "json",                       "JSON",                                 "code-json",                 "",                    "",                "",                 "diagnostic",     qos);
         allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "problem",                    "Problem",                              "alert-outline",             "",                    "problem",         "",                 "",               qos); // Special binary sensor which is based on error topic
+        if ((*NUMBERS)[i]->LeakDetection) {
+            allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "leak",                   "Leak",                                 "water-alert",               "",                    "moisture",        "",                 "",               qos); // binary sensor, leak detection
+        }
+        else { // leak detection off: remove the entity
+            allSendsSuccessed |= removeHomeAssistantDiscoveryTopic(group, "leak", qos, "binary_sensor");
+        }
     }
 
     LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "Successfully published all Homeassistant Discovery MQTT topics");

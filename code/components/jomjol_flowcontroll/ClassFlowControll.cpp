@@ -695,7 +695,8 @@ bool ClassFlowControll::doFlow(string time)
         #endif
     }
 
-    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Round timing: total " + to_string((esp_timer_get_time() - roundStartUs) / 1000) + " ms (" + roundSteps + ")");
+    lastRoundMs = (int)((esp_timer_get_time() - roundStartUs) / 1000);
+    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Round timing: total " + to_string(lastRoundMs) + " ms (" + roundSteps + ")");
 
     zw_time = getCurrentTimeString("%H:%M:%S");
     setStatus("Flow finished", std::string("Flow finished (") + zw_time + ")");
@@ -1186,7 +1187,14 @@ string ClassFlowControll::getROIJson()
                 numbers += ",";
             }
             numbers += "{\"name\":\"" + jsonEscape((*list)[i]->name) + "\",\"value\":\"" + jsonEscape((*list)[i]->ReturnValue) +
-                       "\",\"raw\":\"" + jsonEscape((*list)[i]->ReturnRawValue) + "\",\"error\":\"" + jsonEscape((*list)[i]->ErrorMessageText) + "\"}";
+                       "\",\"raw\":\"" + jsonEscape((*list)[i]->ReturnRawValue) + "\",\"error\":\"" + jsonEscape((*list)[i]->ErrorMessageText) + "\"";
+            if ((*list)[i]->LeakDetection) {
+                numbers += ",\"leak\":" + string((*list)[i]->Leak ? "true" : "false") +
+                           ",\"leakSource\":\"" + jsonEscape((*list)[i]->leakSourceName) + "\"" +
+                           ",\"leakMovingHours\":" + RundeOutput(flowpostprocessing->getLeakMovingHours((*list)[i]), 1) +
+                           ",\"leakTime\":" + RundeOutput((*list)[i]->LeakTime, 1);
+            }
+            numbers += "}";
         }
     }
 

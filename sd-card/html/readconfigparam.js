@@ -161,6 +161,11 @@ function ParseConfig() {
     ParamAddValue(param, catname, "MaxRateType", 1, true, "RateChange");
     ParamAddValue(param, catname, "ExtendedResolution", 1, true, "false");
     ParamAddValue(param, catname, "IgnoreLeadingNaN", 1, true, "false");
+    ParamAddValue(param, catname, "LeakDetection", 1, true, "false");
+    ParamAddValue(param, catname, "LeakSource", 1, true, "");
+    ParamAddValue(param, catname, "LeakMode", 1, true, "value");
+    ParamAddValue(param, catname, "LeakTime", 1, true, "6");
+    ParamAddValue(param, catname, "LeakStillTime", 1, true, "15");
     // ParamAddValue(param, catname, "IgnoreAllNaN", 1, true, "false");
     ParamAddValue(param, catname, "ErrorMessage");
     ParamAddValue(param, catname, "CheckDigitIncreaseConsistency", 1, true, "false");

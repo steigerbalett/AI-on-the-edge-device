@@ -55,6 +55,9 @@ protected:
     void handleContinuousLastDigit(string _decsep, string _value);
     void handleChangeRateThreshold(string _decsep, string _value);
     void handlecheckDigitIncreaseConsistency(std::string _decsep, std::string _value);
+    void handleLeakParameter(string _decsep, string _param, string _value);
+    roi* LeakSourceROI(NumberPost *_number, bool *_analog);
+    void CheckLeak(NumberPost *_number);
 
     void WriteDataLog(int _index);
 
@@ -83,6 +86,7 @@ public:
     void UpdateNachkommaDecimalShift();
 
     std::vector<NumberPost*>* GetNumbers(){return &NUMBERS;};
+    float getLeakMovingHours(NumberPost *_number);
 
     string name(){return "ClassFlowPostProcessing";};
 };
