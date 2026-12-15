@@ -8,6 +8,7 @@
 #include "ClassFlow.h"
 
 #include "ClassFlowPostProcessing.h"
+#include "mqtt_publish_options.h"
 
 #include <string>
 
@@ -22,13 +23,14 @@ protected:
     std::string caCertFilename, clientCertFilename, clientKeyFilename;
     bool validateServerCert;
     bool SetRetainFlag;
-    bool publishRawValue;     // [MQTT] PublishRawValue
-    bool rawTopicCleared;     // retained raw value removed from the broker once after PublishRawValue = false
+    mqtt_publish_options_t publish;     // [MQTT] PublishRawValue, PublishError, PublishRate, ... : topics sent
+    bool disabledTopicsCleared;         // retained values of topics not sent removed from the broker once
     int keepAlive; // Seconds
     float roundInterval; // Minutes
     std::string maintopic, domoticzintopic; 
 	void SetInitialParameter(void);        
-    void handleIdx(string _decsep, string _value);   
+    void handleIdx(string _decsep, string _value);
+    void clearTopic(const std::string &_topic, int _qos);
 
 public:
     ClassFlowMQTT();

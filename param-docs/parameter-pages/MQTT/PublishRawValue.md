@@ -11,6 +11,8 @@ With `false` (default, also if the parameter is missing in config.ini):
 - the field `raw` is removed from the topic `json`
 - with Homeassistant Discovery, the "Raw Value" entity is removed in Home Assistant
 
+See also the other `Publish...` parameters (expert) to choose which topics are sent.
+
 The raw value stays visible on the web UI and in the REST API (`/json`, `/value?all=true&type=raw`).
 
 !!! Note

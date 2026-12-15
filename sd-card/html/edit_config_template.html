@@ -1314,6 +1314,118 @@
             <td>$TOOLTIP_MQTT_PublishRawValue</td>
         </tr>
 
+        <tr class="MQTTItem expert" unused_id="exPublishError">
+            <td class="indent1">
+                <label><class id="MQTT_PublishError_text" style="color:black;">Publish Error</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishError_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;"><code>error</code> topic, HA "Error" and "Problem"</span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishError</td>
+        </tr>
+
+        <tr class="MQTTItem expert" unused_id="exPublishRate">
+            <td class="indent1">
+                <label><class id="MQTT_PublishRate_text" style="color:black;">Publish Rate</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishRate_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;"><code>rate</code>, <code>rate_per_time_unit</code></span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishRate</td>
+        </tr>
+
+        <tr class="MQTTItem expert" unused_id="exPublishChangeAbsolute">
+            <td class="indent1">
+                <label><class id="MQTT_PublishChangeAbsolute_text" style="color:black;">Publish Change per Round</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishChangeAbsolute_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;"><code>changeabsolut</code>, <code>rate_per_digitization_round</code></span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishChangeAbsolute</td>
+        </tr>
+
+        <tr class="MQTTItem expert" unused_id="exPublishTimestamp">
+            <td class="indent1">
+                <label><class id="MQTT_PublishTimestamp_text" style="color:black;">Publish Timestamp</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishTimestamp_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;"><code>timestamp</code></span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishTimestamp</td>
+        </tr>
+
+        <tr class="MQTTItem expert" unused_id="exPublishJson">
+            <td class="indent1">
+                <label><class id="MQTT_PublishJson_text" style="color:black;">Publish JSON</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishJson_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;"><code>json</code></span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishJson</td>
+        </tr>
+
+        <tr class="MQTTItem expert" unused_id="exPublishLeak">
+            <td class="indent1">
+                <label><class id="MQTT_PublishLeak_text" style="color:black;">Publish Leak Detection</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishLeak_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;"><code>leak</code> (binary sensor "Leak")</span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishLeak</td>
+        </tr>
+
+        <tr class="MQTTItem expert" unused_id="exPublishLeakTimes">
+            <td class="indent1">
+                <label><class id="MQTT_PublishLeakTimes_text" style="color:black;">Publish Leak Times</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishLeakTimes_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;"><code>leak_moving_hours</code>, <code>leak_low_flow_hours</code></span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishLeakTimes</td>
+        </tr>
+
+        <tr class="MQTTItem expert" unused_id="exPublishSystemData">
+            <td class="indent1">
+                <label><class id="MQTT_PublishSystemData_text" style="color:black;">Publish System Data</class></label>
+            </td>
+            <td>
+                <select id="MQTT_PublishSystemData_value1">
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
+                </select>
+                <br><span style="font-size: 0.85em; color: grey;">uptime, memory, Wi-Fi RSSI, CPU temperature</span>
+            </td>
+            <td>$TOOLTIP_MQTT_PublishSystemData</td>
+        </tr>
+
         <tr class="MQTTItem">
             <td class="indent1" style="padding-top:25px" colspan="2">
                 <b>Homeassistant Discovery (using MQTT)</b><br>
@@ -2182,6 +2294,14 @@ async function UpdateInput() {
     WriteParameter(param, category, "MQTT", "password", true);
     WriteParameter(param, category, "MQTT", "RetainMessages", false);
     WriteParameter(param, category, "MQTT", "PublishRawValue", false);
+    WriteParameter(param, category, "MQTT", "PublishError", false);
+    WriteParameter(param, category, "MQTT", "PublishRate", false);
+    WriteParameter(param, category, "MQTT", "PublishChangeAbsolute", false);
+    WriteParameter(param, category, "MQTT", "PublishTimestamp", false);
+    WriteParameter(param, category, "MQTT", "PublishJson", false);
+    WriteParameter(param, category, "MQTT", "PublishLeak", false);
+    WriteParameter(param, category, "MQTT", "PublishLeakTimes", false);
+    WriteParameter(param, category, "MQTT", "PublishSystemData", false);
     WriteParameter(param, category, "MQTT", "HomeassistantDiscovery", false);
     WriteParameter(param, category, "MQTT", "MeterType", true);
     WriteParameter(param, category, "MQTT", "CACert", true);
@@ -2353,6 +2473,14 @@ function ReadParameterAll() {
     ReadParameter(param, "MQTT", "password", true);
     ReadParameter(param, "MQTT", "RetainMessages", false);
     ReadParameter(param, "MQTT", "PublishRawValue", false);
+    ReadParameter(param, "MQTT", "PublishError", false);
+    ReadParameter(param, "MQTT", "PublishRate", false);
+    ReadParameter(param, "MQTT", "PublishChangeAbsolute", false);
+    ReadParameter(param, "MQTT", "PublishTimestamp", false);
+    ReadParameter(param, "MQTT", "PublishJson", false);
+    ReadParameter(param, "MQTT", "PublishLeak", false);
+    ReadParameter(param, "MQTT", "PublishLeakTimes", false);
+    ReadParameter(param, "MQTT", "PublishSystemData", false);
     ReadParameter(param, "MQTT", "HomeassistantDiscovery", false);
     ReadParameter(param, "MQTT", "MeterType", true);
     ReadParameter(param, "MQTT", "CACert", true);

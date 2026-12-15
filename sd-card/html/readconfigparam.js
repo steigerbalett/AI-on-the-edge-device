@@ -185,6 +185,14 @@ function ParseConfig() {
     ParamAddValue(param, catname, "password");
     ParamAddValue(param, catname, "RetainMessages");
     ParamAddValue(param, catname, "PublishRawValue", 1, false, "false");
+    ParamAddValue(param, catname, "PublishError", 1, false, "true");
+    ParamAddValue(param, catname, "PublishRate", 1, false, "true");
+    ParamAddValue(param, catname, "PublishChangeAbsolute", 1, false, "true");
+    ParamAddValue(param, catname, "PublishTimestamp", 1, false, "true");
+    ParamAddValue(param, catname, "PublishJson", 1, false, "true");
+    ParamAddValue(param, catname, "PublishLeak", 1, false, "true");
+    ParamAddValue(param, catname, "PublishLeakTimes", 1, false, "true");
+    ParamAddValue(param, catname, "PublishSystemData", 1, false, "true");
     ParamAddValue(param, catname, "DomoticzTopicIn");
     ParamAddValue(param, catname, "DomoticzIDX", 1, true);
     ParamAddValue(param, catname, "HomeassistantDiscovery");

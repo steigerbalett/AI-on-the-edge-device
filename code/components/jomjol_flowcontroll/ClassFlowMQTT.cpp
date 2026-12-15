@@ -48,8 +48,8 @@ void ClassFlowMQTT::SetInitialParameter(void)
     user = "";
     password = ""; 
     SetRetainFlag = false;
-    publishRawValue = false;  // default: the raw value is not sent
-    rawTopicCleared = false;
+    publish = mqtt_publish_options_t();  // default: all topics except the raw value
+    disabledTopicsCleared = false;
     previousElement = NULL;
     ListFlowControll = NULL; 
     disabled = false;
@@ -143,10 +143,21 @@ bool ClassFlowMQTT::ReadParameter(FILE* pfile, string& aktparamgraph)
             SetRetainFlag = alphanumericToBoolean(splitted[1]);
             setMqtt_Server_Retain(SetRetainFlag);
         }
-        if ((toUpper(_param) == "PUBLISHRAWVALUE") && (splitted.size() > 1))
+        if ((toUpper(_param).rfind("PUBLISH", 0) == 0) && (splitted.size() > 1))
         {
-            publishRawValue = alphanumericToBoolean(splitted[1]);
-            mqttServer_setPublishRawValue(publishRawValue);
+            // [MQTT] Publish*: which topics are sent, the value is always sent
+            std::string what = toUpper(_param).substr(7);
+            bool on = alphanumericToBoolean(splitted[1]);
+            if (what == "RAWVALUE") publish.rawValue = on;
+            else if (what == "ERROR") publish.error = on;
+            else if (what == "RATE") publish.rate = on;
+            else if (what == "CHANGEABSOLUTE") publish.changeAbsolute = on;
+            else if (what == "TIMESTAMP") publish.timestamp = on;
+            else if (what == "JSON") publish.json = on;
+            else if (what == "LEAK") publish.leak = on;
+            else if (what == "LEAKTIMES") publish.leakTimes = on;
+            else if (what == "SYSTEMDATA") publish.systemData = on;
+            mqttServer_setPublishOptions(publish);
         }
         if ((toUpper(_param) == "HOMEASSISTANTDISCOVERY") && (splitted.size() > 1))
         {
@@ -272,6 +283,12 @@ static std::string removeJsonField(const std::string &json, const std::string &f
     return json.substr(0, start) + json.substr(end);
 }
 
+/* Topic not sent ([MQTT] Publish* = false): an empty retained message deletes a value retained before */
+void ClassFlowMQTT::clearTopic(const std::string &_topic, int _qos)
+{
+    MQTTPublish(_topic, "", _qos, true);
+}
+
 bool ClassFlowMQTT::doFlow(string zwtime)
 {
     bool success;
@@ -324,52 +341,97 @@ bool ClassFlowMQTT::doFlow(string zwtime)
 
             if (result.length() > 0)
                 success |= MQTTPublish(namenumber + "value", result, qos, SetRetainFlag);
-            if (resulterror.length() > 0)  
-                success |= MQTTPublish(namenumber + "error", resulterror, qos, SetRetainFlag);
 
-            if (resultrate.length() > 0) {
-                success |= MQTTPublish(namenumber + "rate", resultrate, qos, SetRetainFlag);
-                
-                std::string resultRatePerTimeUnit;
-                if (getTimeUnit() == "h") { // Need conversion to be per hour
-                    resultRatePerTimeUnit = to_string((*NUMBERS)[i]->FlowRateAct * 60); // per minutes => per hour
-                }
-                else { // Keep per minute
-                    resultRatePerTimeUnit = resultrate;
-                }
-                success |= MQTTPublish(namenumber + "rate_per_time_unit", resultRatePerTimeUnit, qos, SetRetainFlag);
+            if (publish.error) {
+                if (resulterror.length() > 0)
+                    success |= MQTTPublish(namenumber + "error", resulterror, qos, SetRetainFlag);
+            }
+            else if (!disabledTopicsCleared) {
+                clearTopic(namenumber + "error", qos);
             }
 
-            if (resultchangabs.length() > 0) {
-                success |= MQTTPublish(namenumber + "changeabsolut", resultchangabs, qos, SetRetainFlag); // Legacy API
-                success |= MQTTPublish(namenumber + "rate_per_digitization_round", resultchangabs, qos, SetRetainFlag);
+            if (publish.rate) {
+                if (resultrate.length() > 0) {
+                    success |= MQTTPublish(namenumber + "rate", resultrate, qos, SetRetainFlag);
+
+                    std::string resultRatePerTimeUnit;
+                    if (getTimeUnit() == "h") { // Need conversion to be per hour
+                        resultRatePerTimeUnit = to_string((*NUMBERS)[i]->FlowRateAct * 60); // per minutes => per hour
+                    }
+                    else { // Keep per minute
+                        resultRatePerTimeUnit = resultrate;
+                    }
+                    success |= MQTTPublish(namenumber + "rate_per_time_unit", resultRatePerTimeUnit, qos, SetRetainFlag);
+                }
+            }
+            else if (!disabledTopicsCleared) {
+                clearTopic(namenumber + "rate", qos);
+                clearTopic(namenumber + "rate_per_time_unit", qos);
             }
 
-            if (publishRawValue) {
+            if (publish.changeAbsolute) {
+                if (resultchangabs.length() > 0) {
+                    success |= MQTTPublish(namenumber + "changeabsolut", resultchangabs, qos, SetRetainFlag); // Legacy API
+                    success |= MQTTPublish(namenumber + "rate_per_digitization_round", resultchangabs, qos, SetRetainFlag);
+                }
+            }
+            else if (!disabledTopicsCleared) {
+                clearTopic(namenumber + "changeabsolut", qos);
+                clearTopic(namenumber + "rate_per_digitization_round", qos);
+            }
+
+            if (publish.rawValue) {
                 if (resultraw.length() > 0)
                     success |= MQTTPublish(namenumber + "raw", resultraw, qos, SetRetainFlag);
             }
-            else if (!rawTopicCleared) {
+            else if (!disabledTopicsCleared) {
                 // PublishRawValue = false: an empty retained message deletes a raw value retained before
-                MQTTPublish(namenumber + "raw", "", qos, true);
+                clearTopic(namenumber + "raw", qos);
             }
 
-            if (resulttimestamp.length() > 0)
-                success |= MQTTPublish(namenumber + "timestamp", resulttimestamp, qos, SetRetainFlag);
+            if (publish.timestamp) {
+                if (resulttimestamp.length() > 0)
+                    success |= MQTTPublish(namenumber + "timestamp", resulttimestamp, qos, SetRetainFlag);
+            }
+            else if (!disabledTopicsCleared) {
+                clearTopic(namenumber + "timestamp", qos);
+            }
 
-            if ((*NUMBERS)[i]->LeakDetection) // leak detection: "true" while a leak is suspected (Home Assistant: binary sensor "Leak")
+            // leak detection: "true" while a leak is suspected (Home Assistant: binary sensor "Leak") and how long
+            // the source has been moving without standstill / of it at a small flow, in hours (sensors)
+            if ((*NUMBERS)[i]->LeakDetection && publish.leak) {
                 success |= MQTTPublish(namenumber + "leak", (*NUMBERS)[i]->Leak ? "true" : "false", qos, SetRetainFlag);
-
-            std::string json = flowpostprocessing->getJsonFromNumber(i, "\n");
-            if (!publishRawValue) {
-                json = removeJsonField(json, "raw");
             }
-            success |= MQTTPublish(namenumber + "json", json, qos, SetRetainFlag);
+            else if (!disabledTopicsCleared) {
+                clearTopic(namenumber + "leak", qos);
+            }
+
+            if ((*NUMBERS)[i]->LeakDetection && publish.leakTimes) {
+                success |= MQTTPublish(namenumber + "leak_moving_hours",
+                                       RundeOutput(flowpostprocessing->getLeakMovingHours((*NUMBERS)[i]), 2), qos, SetRetainFlag);
+                success |= MQTTPublish(namenumber + "leak_low_flow_hours",
+                                       RundeOutput(flowpostprocessing->getLeakLowFlowHours((*NUMBERS)[i]), 2), qos, SetRetainFlag);
+            }
+            else if (!disabledTopicsCleared) {
+                clearTopic(namenumber + "leak_moving_hours", qos);
+                clearTopic(namenumber + "leak_low_flow_hours", qos);
+            }
+
+            if (publish.json) {
+                std::string json = flowpostprocessing->getJsonFromNumber(i, "\n");
+                if (!publish.rawValue) {
+                    json = removeJsonField(json, "raw");
+                }
+                success |= MQTTPublish(namenumber + "json", json, qos, SetRetainFlag);
+            }
+            else if (!disabledTopicsCleared) {
+                clearTopic(namenumber + "json", qos);
+            }
         }
     }
-    
-    if (!publishRawValue && getMQTTisConnected()) {
-        rawTopicCleared = true;
+
+    if (getMQTTisConnected()) {
+        disabledTopicsCleared = true;
     }
 
     /* Disabled because this is no longer a use case */

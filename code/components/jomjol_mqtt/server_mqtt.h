@@ -6,9 +6,10 @@
 #define SERVERMQTT_H
 
 #include "ClassFlowDefineTypes.h"
+#include "mqtt_publish_options.h"
 
 void SetHomeassistantDiscoveryEnabled(bool enabled);
-void mqttServer_setPublishRawValue(bool enabled);
+void mqttServer_setPublishOptions(const mqtt_publish_options_t &_options);
 void mqttServer_setParameter(std::vector<NumberPost*>* _NUMBERS, int interval, float roundInterval);
 void mqttServer_setMeterType(std::string meterType, std::string valueUnit, std::string timeUnit,std::string rateUnit);
 void setMqtt_Server_Retain(bool SetRetainFlag);

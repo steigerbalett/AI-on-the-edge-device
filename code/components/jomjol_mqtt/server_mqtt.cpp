@@ -27,7 +27,8 @@ extern std::string getFwVersion(void);
 
 std::vector<NumberPost*>* NUMBERS;
 bool HomeassistantDiscovery = false;
-static bool publishRawValue = false; // [MQTT] PublishRawValue: send the raw value (topic <number>/raw and its HA entity)
+static mqtt_publish_options_t publishOptions;  // [MQTT] Publish*: topics sent and announced to Home Assistant
+static bool systemTopicsCleared = false;        // retained system topics removed once after PublishSystemData = false
 std::string meterType = "";
 std::string valueUnit = "";
 std::string timeUnit = "";
@@ -53,8 +54,9 @@ void mqttServer_setMeterType(std::string _meterType, std::string _valueUnit, std
     rateUnit = _rateUnit;
 }
 
-void mqttServer_setPublishRawValue(bool enabled) {
-    publishRawValue = enabled;
+void mqttServer_setPublishOptions(const mqtt_publish_options_t &_options) {
+    publishOptions = _options;
+    systemTopicsCleared = false;
 }
 
 /**
@@ -186,6 +188,17 @@ static bool removeHomeAssistantDiscoveryTopic(std::string group, std::string fie
     return MQTTPublish("homeassistant/" + component + "/" + node_id + "/" + configTopic + "/config", "", qos, true);
 }
 
+/* Announces an entity if its topic is sent ([MQTT] Publish*), otherwise removes it in Home Assistant */
+static bool announceHomeAssistantDiscoveryTopic(bool enabled, std::string group, std::string field,
+    std::string name, std::string icon, std::string unit, std::string deviceClass, std::string stateClass, std::string entityCategory,
+    int qos) {
+    if (enabled) {
+        return sendHomeAssistantDiscoveryTopic(group, field, name, icon, unit, deviceClass, stateClass, entityCategory, qos);
+    }
+    std::string component = ((field == "problem") || (field == "leak")) ? "binary_sensor" : "sensor";
+    return removeHomeAssistantDiscoveryTopic(group, field, qos, component);
+}
+
 bool MQTThomeassistantDiscovery(int qos) {  
     bool allSendsSuccessed = false;
 
@@ -199,15 +212,15 @@ bool MQTThomeassistantDiscovery(int qos) {
 	int aFreeInternalHeapSizeBefore = heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 
     //                                                   Group | Field            | User Friendly Name | Icon                      | Unit | Device Class     | State Class  | Entity Category
-    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "uptime",          "Uptime",            "progress-clock",           "s",   "duration",        "measurement", "diagnostic", qos);
+    allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.systemData, "",     "uptime",          "Uptime",            "progress-clock",           "s",   "duration",        "measurement", "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "MAC",             "MAC Address",       "network-outline",          "",    "",                "",            "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "fwVersion",       "Firmware Version",  "application-outline",      "",    "",                "",            "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "hostname",        "Hostname",          "network-outline",          "",    "",                "",            "diagnostic", qos);
-    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "freeMem",         "Free Memory",       "memory",                   "B",   "",                "measurement", "diagnostic", qos);
-    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "freeMemInternal", "Free Internal Memory", "memory",                "B",   "",                "measurement", "diagnostic", qos);
-    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "largestBlockInternal", "Largest Internal Memory Block", "memory",  "B",   "",                "measurement", "diagnostic", qos);
-    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "wifiRSSI",        "Wi-Fi RSSI",        "wifi",                     "dBm", "signal_strength", "",            "diagnostic", qos);
-    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "CPUtemp",         "CPU Temperature",   "thermometer",              "°C",  "temperature",     "measurement", "diagnostic", qos);
+    allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.systemData, "",     "freeMem",         "Free Memory",       "memory",                   "B",   "",                "measurement", "diagnostic", qos);
+    allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.systemData, "",     "freeMemInternal", "Free Internal Memory", "memory",                "B",   "",                "measurement", "diagnostic", qos);
+    allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.systemData, "",     "largestBlockInternal", "Largest Internal Memory Block", "memory",  "B",   "",                "measurement", "diagnostic", qos);
+    allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.systemData, "",     "wifiRSSI",        "Wi-Fi RSSI",        "wifi",                     "dBm", "signal_strength", "",            "diagnostic", qos);
+    allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.systemData, "",     "CPUtemp",         "CPU Temperature",   "thermometer",              "°C",  "temperature",     "measurement", "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "interval",        "Interval",          "clock-time-eight-outline", "min",  "",               "measurement", "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "IP",              "IP",                "network-outline",           "",    "",               "",            "diagnostic", qos);
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "status",          "Status",            "list-status",               "",    "",               "",            "diagnostic", qos);
@@ -237,26 +250,21 @@ bool MQTThomeassistantDiscovery(int qos) {
 
     //                                                       Group   | Field                       | User Friendly Name                    | Icon                       | Unit                 | Device Class     | State Class       | Entity Category | QoS
         allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "value",                      "Value",                                "gauge",                     valueUnit,             meterType,         value_state_class,  "",               qos); // State Class = "total_increasing" if <NUMBERS>.AllowNegativeRates = false, "measurement" in case of a thermometer, else use "total".
-        if (publishRawValue) {
-            allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "raw",                    "Raw Value",                            "raw",                       valueUnit,             meterType,         value_state_class,  "diagnostic",     qos);
-        }
-        else { // [MQTT] PublishRawValue = false: remove the "Raw Value" entity in Home Assistant
-            allSendsSuccessed |= removeHomeAssistantDiscoveryTopic(group, "raw", qos);
-        }
-        allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "error",                      "Error",                                "alert-circle-outline",      "",                    "",                "",                 "diagnostic",     qos);
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.rawValue, group, "raw", "Raw Value", "raw", valueUnit, meterType, value_state_class, "diagnostic", qos);
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.error, group, "error",                      "Error",                                "alert-circle-outline",      "",                    "",                "",                 "diagnostic",     qos);
         /* Not announcing "rate" as it is better to use rate_per_time_unit resp. rate_per_digitization_round */
      // allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "rate",                       "Rate (Unit/Minute)",                   "swap-vertical",             "",                    "",                "",                 "",               qos); // Legacy, always Unit per Minute
-        allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "rate_per_time_unit",         "Rate (" + rateUnit + ")",              "swap-vertical",             rateUnit,              rate_device_class, "measurement",      "",               qos);
-        allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "rate_per_digitization_round","Change since last Digitization round", "arrow-expand-vertical",     valueUnit,             "",                "measurement",      "",               qos); // correctly the Unit is Unit/Interval!
-        allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "timestamp",                  "Timestamp",                            "clock-time-eight-outline",  "",                    "timestamp",       "",                 "diagnostic",     qos);
-        allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "json",                       "JSON",                                 "code-json",                 "",                    "",                "",                 "diagnostic",     qos);
-        allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "problem",                    "Problem",                              "alert-outline",             "",                    "problem",         "",                 "",               qos); // Special binary sensor which is based on error topic
-        if ((*NUMBERS)[i]->LeakDetection) {
-            allSendsSuccessed |= sendHomeAssistantDiscoveryTopic(group,   "leak",                   "Leak",                                 "water-alert",               "",                    "moisture",        "",                 "",               qos); // binary sensor, leak detection
-        }
-        else { // leak detection off: remove the entity
-            allSendsSuccessed |= removeHomeAssistantDiscoveryTopic(group, "leak", qos, "binary_sensor");
-        }
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.rate, group, "rate_per_time_unit",         "Rate (" + rateUnit + ")",              "swap-vertical",             rateUnit,              rate_device_class, "measurement",      "",               qos);
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.changeAbsolute, group, "rate_per_digitization_round","Change since last Digitization round", "arrow-expand-vertical",     valueUnit,             "",                "measurement",      "",               qos); // correctly the Unit is Unit/Interval!
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.timestamp, group, "timestamp",                  "Timestamp",                            "clock-time-eight-outline",  "",                    "timestamp",       "",                 "diagnostic",     qos);
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.json, group, "json",                       "JSON",                                 "code-json",                 "",                    "",                "",                 "diagnostic",     qos);
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(publishOptions.error, group, "problem",                    "Problem",                              "alert-outline",             "",                    "problem",         "",                 "",               qos); // Special binary sensor which is based on error topic
+        // leak detection: binary sensor "Leak" and how long the source has been moving (removed if off or not sent)
+        bool leak = (*NUMBERS)[i]->LeakDetection && publishOptions.leak;
+        bool leakTimes = (*NUMBERS)[i]->LeakDetection && publishOptions.leakTimes;
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(leak, group, "leak", "Leak", "water-alert", "", "moisture", "", "", qos);
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(leakTimes, group, "leak_moving_hours", "Leak Moving Time", "timer-sand", "h", "duration", "measurement", "", qos);
+        allSendsSuccessed |= announceHomeAssistantDiscoveryTopic(leakTimes, group, "leak_low_flow_hours", "Leak Low Flow Time", "water-outline", "h", "duration", "measurement", "diagnostic", qos);
     }
 
     LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "Successfully published all Homeassistant Discovery MQTT topics");
@@ -286,6 +294,16 @@ bool publishSystemData(int qos) {
 	int aFreeInternalHeapSizeBefore = heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + std::string(LWT_TOPIC), LWT_CONNECTED, qos, retainFlag); // Publish "connected" to maintopic/connection
+
+    if (!publishOptions.systemData) { // [MQTT] PublishSystemData = false: delete retained values once
+        if (!systemTopicsCleared) {
+            for (const char *field : {"uptime", "freeMem", "freeMemInternal", "largestBlockInternal", "wifiRSSI", "CPUtemp"}) {
+                MQTTPublish(maintopic + "/" + field, "", qos, true);
+            }
+            systemTopicsCleared = true;
+        }
+        return allSendsSuccessed;
+    }
 
     sprintf(tmp_char, "%ld", (long)getUpTime());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "uptime", std::string(tmp_char), qos, retainFlag);
