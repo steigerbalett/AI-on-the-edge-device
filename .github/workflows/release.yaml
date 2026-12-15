@@ -1,0 +1,189 @@
+name: Release
+
+# Push to main            -> draft release
+# Push to any other branch -> draft beta release (pre-release)
+# Assets: update zip, SD card zip, USB flash image (0x0) and the single bin files
+on:
+  push:
+    branches:
+      - '**'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'param-docs/**/*.png'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        submodules: recursive
+        fetch-depth: 0          # tags and history for the version and the release notes
+
+    - name: Set version
+      id: vars
+      run: |
+        sha_short=$(git rev-parse --short HEAD)
+        branch="${GITHUB_REF_NAME}"
+        branch_safe=$(echo "$branch" | tr '/ ' '__')
+        exact_tag=$(git describe --exact-match --tags HEAD 2>/dev/null || true)
+
+        if [ "$branch" = "main" ]; then
+          kind="release"
+          prefix="release-"
+          tag="${exact_tag:-release-$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}}"
+          title="Release ${tag}"
+          prerelease=""
+        else
+          kind="beta"
+          prefix="${branch_safe}-beta."
+          tag="${exact_tag:-${branch_safe}-beta.${GITHUB_RUN_NUMBER}}"
+          title="Beta ${tag} (${branch})"
+          prerelease="--prerelease"
+        fi
+
+        {
+          echo "sha_short=$sha_short"
+          echo "kind=$kind"
+          echo "prefix=$prefix"
+          echo "tag=$tag"
+          echo "title=$title"
+          echo "prerelease=$prerelease"
+          echo "name=${tag}_(${sha_short})"
+        } >> "$GITHUB_OUTPUT"
+        echo "Version: $tag ($kind, $sha_short)"
+
+    - name: Tag the build locally, the firmware then reports this release name
+      run: |
+        git tag -f "${{ steps.vars.outputs.tag }}" HEAD
+
+    - name: PIP cache
+      uses: actions/cache@v5
+      with:
+        path: ~/.cache/pip
+        key: release-pip-${{ github.run_id }}
+        restore-keys: release-pip
+
+    - name: PlatformIO cache
+      uses: actions/cache@v5
+      with:
+        path: ~/.platformio
+        key: release-platformio-${{ github.run_id }}
+        restore-keys: release-platformio
+
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.12'
+
+    - name: Install PlatformIO, esptool and markdown
+      run: |
+        python -m pip install --upgrade pip
+        pip install --upgrade platformio esptool markdown
+
+    - name: Build firmware
+      run: cd code && platformio run --environment esp32cam
+
+    - name: Prepare Web UI (tooltips, commit hash, gzip)
+      run: |
+        rm -rf ./html
+        mkdir html
+        cp -r ./sd-card/html/* ./html/
+
+        mkdir html/param-tooltips
+        (cd tools/parameter-tooltip-generator && python generate-param-doc-tooltips.py)
+
+        cp -r ./sd-card/html/* ./html/
+        rm -f ./html/edit_config_template.html
+        rm -rf ./html/param-tooltips
+
+        cd html
+        find . -type f -exec sed -i 's/$COMMIT_HASH/${{ steps.vars.outputs.sha_short }}/g' {} \;
+        find . -name "*.html" -type f -exec gzip {} \;
+        find . -name "*.css" -type f -exec gzip {} \;
+        find . -name "*.js" -type f -exec gzip {} \;
+        find . -name "*.jpg" -type f -exec gzip {} \;
+        find . -name "*.png" -type f -exec gzip {} \;
+        find . -name "*.svg" -type f -exec gzip {} \;
+        find . -name "*.map" -type f -exec gzip {} \;
+
+    - name: Pack release assets
+      run: |
+        N="${{ steps.vars.outputs.name }}"
+        B=./code/.pio/build/esp32cam
+        rm -rf dist update sdcard
+        mkdir -p dist update/config sdcard
+
+        # Update zip for System -> OTA Update: firmware + Web UI + models + demo
+        cp "$B/firmware.bin" update/
+        cp -r ./html update/
+        cp -r ./sd-card/demo update/
+        cp ./sd-card/config/*.tflite update/config/ 2>/dev/null || true
+        (cd update && zip -qr "../dist/AI-on-the-edge-device__update__${N}.zip" .)
+
+        # Complete SD card (fresh install)
+        cp -r ./sd-card/. sdcard/
+        rm -rf sdcard/html sdcard/Readme.md
+        cp -r ./html sdcard/
+        (cd sdcard && zip -qr "../dist/AI-on-the-edge-device__sd-karte-komplett__${N}.zip" .)
+
+        # Single bin files and the ELF (for /coredump and backtraces)
+        cp "$B/firmware.bin"   "dist/AI-on-the-edge-device__firmware__${N}.bin"
+        cp "$B/bootloader.bin" "dist/AI-on-the-edge-device__bootloader__${N}.bin"
+        cp "$B/partitions.bin" "dist/AI-on-the-edge-device__partitions__${N}.bin"
+        cp "$B/firmware.elf"   "dist/AI-on-the-edge-device__firmware-elf__${N}.elf"
+
+        # One image for USB flashing at 0x0 (bootloader, partition table, otadata, app)
+        OTADATA=""
+        if [ -f "$B/ota_data_initial.bin" ]; then OTADATA="0xd000 $B/ota_data_initial.bin"; fi
+        python -m esptool --chip esp32 merge-bin -o "dist/AI-on-the-edge-device__usb-flash-0x0__${N}.bin" \
+          --flash-mode dio --flash-freq 40m --flash-size 4MB \
+          0x1000 "$B/bootloader.bin" 0x8000 "$B/partitions.bin" $OTADATA 0x10000 "$B/firmware.bin"
+
+        ls -la dist
+
+    - name: Remove older drafts of this branch
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # Only unpublished drafts with the same prefix are deleted, published releases stay
+        gh release list --limit 100 --json tagName,isDraft \
+          --jq '.[] | select(.isDraft) | .tagName' | while read -r t; do
+          case "$t" in
+            "${{ steps.vars.outputs.prefix }}"*) echo "Deleting draft $t"; gh release delete "$t" --yes ;;
+          esac
+        done
+
+    - name: Create draft release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        cat > notes.md <<NOTES
+        **${{ steps.vars.outputs.kind == 'beta' && 'Beta' || 'Release' }}** built from \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::7}.
+
+        | File | Use |
+        |---|---|
+        | \`AI-on-the-edge-device__update__*.zip\` | System -> OTA Update (firmware, Web UI, models) |
+        | \`AI-on-the-edge-device__sd-karte-komplett__*.zip\` | content of a new SD card |
+        | \`AI-on-the-edge-device__usb-flash-0x0__*.bin\` | USB flash: \`esptool --chip esp32 write-flash 0x0 <file>\` |
+        | \`firmware\`, \`bootloader\`, \`partitions\` \`.bin\` | single images (0x10000, 0x1000, 0x8000) |
+        | \`firmware-elf\` | for decoding /coredump and backtraces |
+
+        NOTES
+
+        gh release create "${{ steps.vars.outputs.tag }}" dist/* \
+          --draft ${{ steps.vars.outputs.prerelease }} \
+          --target "$GITHUB_SHA" \
+          --title "${{ steps.vars.outputs.title }}" \
+          --notes-file notes.md \
+          --generate-notes
