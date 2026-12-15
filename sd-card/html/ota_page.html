@@ -9,14 +9,14 @@
         h2 {font-size: 1.5em; margin-block-start: 0.0em; margin-block-end: 0.2em;}
         h3 {font-size: 1.2em;}
         p {font-size: 1em;}
-        
+
         input[type=file] {
             width: 660px;
             padding: 5px 0px;
             display: inline-block;
-            font-size: 16px; 
-        }    
-        
+            font-size: 16px;
+        }
+
         .button {
             padding: 5px 10px;
             width: 205px;
@@ -56,19 +56,19 @@
         <h3><span id="status">Status: Idle</span></h3>
         <p id="loaded_n_total"></p>
     </form>
-    
+
 
 
     <script language="JavaScript">
         var domainname = getDomainname();
-        
+
         var action_runtime = 0;
-        
+
         /* Max size of an individual file. Make sure this
         * value is same as that set in server_file.c */
         var MAX_FILE_SIZE = 8000*1024;
         var MAX_FILE_SIZE_STR = "8MB";
-        
+
         function validate_file() {
             document.getElementById("start_OTA_button").disabled = true;
 
@@ -156,7 +156,7 @@
             var file_name = document.getElementById("file_selector").value;
             filePath = file_name.split(/[\\\/]/).pop();
 
-            /* first delete the old firmware AND empty the /firmware directory*/	
+            /* first delete the old firmware AND empty the /firmware directory*/
             xhttp.onreadystatechange = function() {
                 if (xhttp.readyState == 4) {
                     if (xhttp.status == 200) {
@@ -200,7 +200,7 @@
 
         function extract() {
             var xhttp = new XMLHttpRequest();
-            /* first delete the old firmware */	
+            /* first delete the old firmware */
             xhttp.onreadystatechange = function() {
                 if (xhttp.readyState == 4) {
                     if (xhttp.status == 200) {
@@ -210,14 +210,14 @@
                             console.log("The device will now reboot and install the update!");
                             document.getElementById("status").innerText = "Status: Installing...";
                             firework.launch('Upload completed and validated. The device will now reboot and install the update', 'success', 5000);
-                        
+
                             /* Tell it to reboot */
                             doRebootAfterUpdate();
 
                             action_runtime = 0;
-                            updateTimer = setInterval(function() {                            
+                            updateTimer = setInterval(function() {
                                 action_runtime += 1;
-                                console.log("Waiting: " + action_runtime + "s");  
+                                console.log("Waiting: " + action_runtime + "s");
                                 _("progressBar").value = Math.round(action_runtime);
 
                                 if (action_runtime > 10) { // After 10 seconds, start to check if we are up again
@@ -231,7 +231,7 @@
                                     firework.launch("The device seems not do be up again, or maybe we missed it. Try to reload this page or reset the device!", 'danger', 30000);
                                     clearInterval(updateTimer);
                                 }
-                            }, 3000);                           
+                            }, 3000);
                         }
                         else // No reboot required
                         {
@@ -280,7 +280,7 @@
 
 
         function progressHandler(event) {
-            _("loaded_n_total").innerHTML = "Uploaded " + (event.loaded / 1024 / 1024).toFixed(2) + 
+            _("loaded_n_total").innerHTML = "Uploaded " + (event.loaded / 1024 / 1024).toFixed(2) +
                     " MB of " + (event.total / 1024/ 1024).toFixed(2) + " MB";
             var percent = (event.loaded / event.total) * 100;
             _("progressBar").value = Math.round(percent);
@@ -338,4 +338,4 @@
         }
     </script>
 </body>
-</html> 
+</html>

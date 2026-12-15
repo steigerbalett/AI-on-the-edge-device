@@ -50,24 +50,24 @@
                 el.style.visibility = 'visible';
             });
         }
-        
+
         function getCookie(cname) {
 			let name = cname + "=";
 			let decodedCookie = decodeURIComponent(document.cookie);
 			let ca = decodedCookie.split(';');
 			for(let i = 0; i <ca.length; i++) {
 				let c = ca[i];
-				
+
 				while (c.charAt(0) == ' ') {
 					c = c.substring(1);
 				}
-				
+
 				if (c.indexOf(name) == 0) {
 					return c.substring(name.length, c.length);
 				}
 			}
         return "";
-        }        
+        }
     </script>
 </head>
 
@@ -161,7 +161,7 @@
     console.log("Loading page: " + getCookie("page"));
     document.getElementById('maincontent').src = getCookie("page");
 
-    
+
     function call_flow_control(endpoint) {
         var xhttp = new XMLHttpRequest();
         xhttp.onreadystatechange = function() {
@@ -186,7 +186,7 @@
     function flow_resume() {
         call_flow_control('/flow_resume');
     }
-    
+
 
     async function HA_send_discovery_visibility() {
         if (!await loadConfig(getDomainname())) {
@@ -204,7 +204,7 @@
 
     function HA_send_discovery() {
     console.log("Homeassistant Discovery topic sending scheduled");
-    var url = getDomainname() + '/mqtt_publish_discovery'; 
+    var url = getDomainname() + '/mqtt_publish_discovery';
 		var xhttp = new XMLHttpRequest();
 		xhttp.onreadystatechange = function() {
 			if (this.readyState == 4 && this.status == 200) {

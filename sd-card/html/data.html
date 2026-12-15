@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en"> 
+<html lang="en" xml:lang="en">
     <head>
         <title>Data Viewer</title>
         <meta charset="UTF-8" />
@@ -46,7 +46,7 @@
                 font-size: 16px;
             }
         </style>
-        <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script> 
+        <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
     </head>
     <body>
             <h2>Data Viewer</h2>
@@ -66,37 +66,37 @@
                 <button class="button" onClick="window.location.href = 'graph.html?v=$COMMIT_HASH'">Show Graph</button>
             </div>
           </div>
-    
 
-    <script>  
+
+    <script>
             function reload() {
                 document.getElementById('data').innerHTML += "<br><b>Reloading...</b><br><br>";
                 window.scrollBy(0,document.body.scrollHeight);
                 funcRequest(getDomainname() + '/data');
-            } 
-    
+            }
+
             async function funcRequest(url){
                 await fetch(url)
                 .then((res) => {
                     if (!res.ok) {
                         document.getElementById("data").innerHTML = "HTTP error " + res.status;
                     }
-    
+
                     return res.text();
                 })
                 .then((data) => {
                     document.getElementById('data').innerHTML = "<br>" + data.split("\n").join("\n<br>") + "&nbsp;";
-    
+
                     window.scrollBy(0,document.body.scrollHeight);
-    
+
                 })
                 .catch((err) => {
                     document.getElementById("data").innerHTML = err;
                 });
             }
-    
+
             funcRequest(getDomainname() + '/data');
-    
+
         </script>
 </body>
 </html>

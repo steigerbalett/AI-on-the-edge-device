@@ -11,13 +11,13 @@ function dirup() {
   var zw = str.indexOf("/");
   var found = zw;
   while (zw >= 0) {
-    zw = str.indexOf("/", found+1);  
-    if (zw >= 0) { 
-      found = zw; 
+    zw = str.indexOf("/", found+1);
+    if (zw >= 0) {
+      found = zw;
     }
   }
   var res = str.substring(0, found+1);
-  window.location.href = res;	
+  window.location.href = res;
 }
 
 function upload() {
@@ -70,7 +70,7 @@ function upload() {
 }
 
 function checkAtRootLevel(res) {
-  if (getPath() == "/fileserver/") { 
+  if (getPath() == "/fileserver/") {
     // Already at root level
     document.getElementById("dirup").disabled = true;
     console.log("Already on sd-card root level!");

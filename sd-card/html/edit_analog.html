@@ -32,21 +32,21 @@
 
     <h2>Analog ROI</h2>
     <details id="desc_details" style="font-size:16px">
-        <summary><b>CLICK HERE</b> for usage description. More infos in documentation: 
+        <summary><b>CLICK HERE</b> for usage description. More infos in documentation:
             <a href=https://jomjol.github.io/AI-on-the-edge-device-docs/ROI-Configuration/ target=_blank>ROI Configuration</a>
         </summary>
         <p>
-            <b>R</b>egion <b>O</b>f <b>I</b>nterest (ROI) for analog pointer counter can be defined on this page. If no analog pointer counter need to be 
+            <b>R</b>egion <b>O</b>f <b>I</b>nterest (ROI) for analog pointer counter can be defined on this page. If no analog pointer counter need to be
             processed, disable analog pointer counter processing by deselecting <b>"Analog ROI Processing"</b>.
         </p>
         <p>
-            By default one number sequence (a number seqence contains of 1-x digit ROIs + 1-x analog counter ROIs which are processed together) is 
+            By default one number sequence (a number seqence contains of 1-x digit ROIs + 1-x analog counter ROIs which are processed together) is
             predefined and already selected in the drop down <b>"Number Sequence"</b>. If you need more than one number sequence additional
             one's can be added with the buttons next to the drop down. Each number sequence will be processed separately.
         </p>
         <p>
             Using drag and drop by mouse of by manually entering the parameters into the given fields the analog ROIs can be positined to the analog pointer
-            counters on the reference image. To have proper ROI definition please check the documentation: 
+            counters on the reference image. To have proper ROI definition please check the documentation:
             <a href=https://jomjol.github.io/AI-on-the-edge-device-docs/ROI-Configuration/ target=_blank>ROI Configuration</a>. It's very important to be
             really precise to have reliable processing. With the drop down <b>"ROI"</b> you can change between the different ROIs in the selected
             number sequence. To create new ROIs use <b>"New ROI"</b>.
@@ -54,18 +54,18 @@
         <p>
             The order of the ROIs defines the position (and therefore the multiplication factor) within the reading sequence. The position
             in the number sequence can be changed with the buttons <b>"Move ROI Lower"</b> and <b>"Move ROI Higher"</b>. The multiplication factor which is
-            shown below the ROI drop down is the multiplication factor of pure position/order in number sequence and the factor right-hand side to this is 
-            the additionally corrected by decimal shift setting (configuration, expert parameter, default: 0). 
+            shown below the ROI drop down is the multiplication factor of pure position/order in number sequence and the factor right-hand side to this is
+            the additionally corrected by decimal shift setting (configuration, expert parameter, default: 0).
         </p>
         <p>
             After definition of digit ROIs is completed don't forget to save with the <b>"Save Config"</b> button!<br>
-            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
+            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps
             (reference image, alignment, ROI configuration) are completed to activate new configuration.</span>
         </p>
     </details>
     <hr />
 
-    <p>   
+    <p>
         <input type="checkbox" id="Category_Analog_enabled" value="1"  onclick = 'EnDisableAnalog()' checked >
             <label style="font-weight: bold; font-size: larger;" for="Category_Analog_enabled">Analog ROI Processing</label>
     </p>
@@ -79,18 +79,18 @@
             <col span="1" style="width: 26%;">
             <col span="1" style="width: 26%;">
         </colgroup>
-		
+
         <tr>
             <td colspan="4" style="padding: 0px"><class id="Numbers_text" style="color:black;">Number Sequence:</class></td>
         </tr>
-		
+
         <tr>
             <td>
                 <select id="Numbers_value1" onchange="numberChanged()">
                 </select>
             </td>
             <td><input class="button" type="submit" id="newNumber" name="newNumber" onclick="newNumber()" value="New Sequence"></td>
-            <td><input class="button" type="submit" id="renameNumber" name="renameNumber" onclick="renameNumber()" value="Rename Sequence"></td> 
+            <td><input class="button" type="submit" id="renameNumber" name="renameNumber" onclick="renameNumber()" value="Rename Sequence"></td>
             <td><input class="button" type="submit" id="removeNumber" name="removeNumber" onclick="removeNumber()" value="Delete Sequence"></td>
         </tr>
     </table>
@@ -104,26 +104,26 @@
             <col span="1" style="width: 26%;">
             <col span="1" style="width: 26%;">
         </colgroup>
-		
+
         <tr>
             <td style="padding: 0px">ROI:</td>
         </tr>
-		
+
         <tr>
             <td><select id="index" name="index" onchange="ChangeSelection()" tabindex=1></select></td>
             <td><input class="button" type="submit" id="newROI" name="newROI" onclick="newROI()" value="New ROI"></td>
-            <td><input class="button" type="submit" id="renameROI" name="renameROI" onclick="renameROI()" value="Rename ROI"></td>	  
+            <td><input class="button" type="submit" id="renameROI" name="renameROI" onclick="renameROI()" value="Rename ROI"></td>
             <td><input class="button" type="submit" id="deleteROI" name="deleteROI" onclick="deleteROI()" value="Delete ROI"></td>
         </tr>
-		
-        <tr>       
+
+        <tr>
             <td class="multiplier">Multiplier: <output type="text" id="multiplier" name="multiplier"></output><br>
                 (only based on order)
             </td>
             <td class="multiplier">Multiplier: <output type="text" id="multiplier_decshift" name="multiplier_decshift"></output><br>
                 (order + decimal shift: <output type="text" id="decimalShift" name="decimalShift"></output>)
             </td>
-            <td><input class="button" type="submit" id="movePrevious" onclick="movePrevious()" value="Move ROI Higher"></td> 
+            <td><input class="button" type="submit" id="movePrevious" onclick="movePrevious()" value="Move ROI Higher"></td>
             <td><input class="button" type="submit" id="moveNext" onclick="moveNext()" value="Move ROI Lower"></td>
         </tr>
     </table>
@@ -134,25 +134,25 @@
             <col span="1" style="width: 18%;">
             <col span="1" style="width: 64%;">
         </colgroup>
-		
+
         <tr>
-            <td>x: <input type="number" name="refx" id="refx" step=1 onchange="valuemanualchanged()" tabindex=2></td>	  
+            <td>x: <input type="number" name="refx" id="refx" step=1 onchange="valuemanualchanged()" tabindex=2></td>
             <td>Δx: <input type="number" name="refdx" id="refdx" step=1 onchange="valuemanualchangeddx()" tabindex=4></td>
         </tr>
-		
+
         <tr>
-            <td>y: <input type="number" name="refy" id="refy" step=1 onchange="valuemanualchanged()" tabindex=3></td>	
+            <td>y: <input type="number" name="refy" id="refy" step=1 onchange="valuemanualchanged()" tabindex=3></td>
             <td>Δy: <input type="number" name="refdy" id="refdy" step=1 onchange="valuemanualchanged()" tabindex=5></td>
         </tr>
-		
+
         <tr>
             <td colspan="3"><input type="checkbox" id="CCW" name="CCW" value="0" onclick="changeCCW()" unchecked tabindex=8><label for="CCW">Counter clockwise rotation (CCW)</label></td>
         </tr>
         <tr>
             <td colspan="3"><input type="checkbox" id="Hidden" name="Hidden" value="0" onclick="changeHidden()" unchecked tabindex=9><label for="Hidden">Pointer covered / not readable: calculate it from the next higher pointer</label>
                 <div style="font-size: 0.85em; color: grey; margin-left: 24px;">The position of the higher pointer between two marks shows where this pointer stands, the next lower pointer corrects it. Not possible for the first pointer.</div></td>
-        </tr>		
-    </table>		 
+        </tr>
+    </table>
 </div>
 
 <hr>
@@ -170,14 +170,14 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             <col span="1" style="width: 26%;">
             <col span="1" style="width: 26%;">
         </colgroup>
-		
+
         <tr>
             <td colspan="3" style="vertical-align: bottom;"><b>Reference Image:</b></td>
             <td>
 				<input style="font-weight:bold;" class="button" type="submit" id="saveroi" name="saveroi" onclick="SaveToConfig()" value="Save Config" tabindex=10>
 			</td>
         </tr>
-		
+
         <tr>
             <td colspan="4"><canvas id="canvas" crossorigin></canvas></td>
         </tr>
@@ -211,25 +211,25 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         window.location.assign(stringota);
         window.location.replace(stringota);
     }
-    
+
     function EnDisableAnalog() {
         isEnabled = document.getElementById("Category_Analog_enabled").checked;
 
         $("#div2").attr("disabled", "disabled").off('click');
         var x1=$("#div2").hasClass("disabledDiv");
-        
+
         if (isEnabled) {
             $("#div2").removeClass("disabledDiv");
         }
         else {
             $("#div2").addClass("disabledDiv");
         }
-		
+
         sah1(document.getElementById("div1"), !isEnabled);
 
         cofcat["Analog"]["enabled"] = isEnabled;
         document.getElementById("saveroi").disabled = false;
-                
+
         if (isEnabled) {
             UpdateROIs();
         }
@@ -239,7 +239,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         try {
             el.disabled = _target;
         } catch (E) {}
-	    
+
         if (el.childNodes && el.childNodes.length > 0) {
             for (var x = 0; x < el.childNodes.length; x++) {
                 sah1(el.childNodes[x], _target);
@@ -258,11 +258,11 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         }
 
         ROIInfo.splice(aktindex, 1);
-	    
+
         if (aktindex > ROIInfo.length - 1){
             aktindex = ROIInfo.length - 1;
         }
-	    
+
         UpdateROIs();
         draw();
     }
@@ -271,7 +271,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         var sel = document.getElementById("Numbers_value1");
         var _number= sel.options[sel.selectedIndex].text;
         sel = document.getElementById("index");
-	
+
         if (ROIInfo.length > 0) {
             _roialt = sel.options[sel.selectedIndex].text;
         }
@@ -280,7 +280,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         }
 
         var _roinew = prompt("Please enter a name for the new ROI", _roialt);
-	
+
         if (_roinew === null) {
             return; //break out of the function early because prompt was aborted
         }
@@ -305,7 +305,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         ROIInfo[aktindex] = ROIInfo[aktindex-1];
         ROIInfo[aktindex-1] = zw;
         aktindex--;
-        UpdateROIs();      
+        UpdateROIs();
     }
 
     function moveNext() {
@@ -313,7 +313,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         ROIInfo[aktindex] = ROIInfo[aktindex+1];
         ROIInfo[aktindex+1] = zw;
         aktindex++;
-        UpdateROIs();    
+        UpdateROIs();
     }
 
     function changelockAspectRatio() {
@@ -342,7 +342,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         else {
             ROIInfo[aktindex]["CCW"] = "false";
         }
-	
+
         UpdateROIs();
     }
 
@@ -398,13 +398,13 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         var sel = document.getElementById("Numbers_value1");
         var _number= sel.options[sel.selectedIndex].text;
         document.getElementById("decimalShift").value = 0;
-        
+
         for (var i = 0; i < NumberInfo.length; ++i) {
             if (NumberInfo[i]["name"] == _number) {
                 if (NumberInfo[i]["PostProcessing"]["DecimalShift"]["enabled"]) {
                     decimalShift = NumberInfo[i]["PostProcessing"]["DecimalShift"]["value1"];
-                    document.getElementById("decimalShift").value=decimalShift;  
-                } 
+                    document.getElementById("decimalShift").value=decimalShift;
+                }
             }
         }
 
@@ -426,11 +426,11 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         else if (CategoryInfo["Analog"]["enabled"] == true && CategoryInfo["Digits"]["enabled"] == false) { // Only Analog
             multiplier = ROIInfo.length - 1 - aktindex;
             multiplier_decshift = fixedDecimals_decshift = multiplier + Number(decimalShift);
-        
+
             if (multiplier_decshift > 0) {
                 fixedDecimals_decshift = 0;
             }
-        
+
             if (fixedDecimals_decshift < 0) {
                 fixedDecimals_decshift = -1 * fixedDecimals_decshift;
             }
@@ -469,7 +469,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             document.getElementById("refy").disabled = true;
             document.getElementById("refdy").disabled = true;
             document.getElementById("lockSizes").disabled = true;
-            document.getElementById("showall").disabled = true;    
+            document.getElementById("showall").disabled = true;
             document.getElementById("lockAspectRatio").disabled = true;
             document.getElementById("CCW").disabled = true;
             document.getElementById("Hidden").disabled = true;
@@ -490,7 +490,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             document.getElementById("refy").disabled = false;
             document.getElementById("refdy").disabled = false;
             document.getElementById("lockSizes").disabled = false;
-            document.getElementById("showall").disabled = false;    
+            document.getElementById("showall").disabled = false;
             document.getElementById("lockAspectRatio").disabled = false;
             document.getElementById("CCW").disabled = false;
             document.getElementById("Hidden").disabled = false;
@@ -517,8 +517,8 @@ The following settings are only used for easier setup, they are <b>not</b> persi
                 }
             }
         }
-	
-        _index.selectedIndex = aktindex; 
+
+        _index.selectedIndex = aktindex;
 
         document.getElementById("movePrevious").disabled = false;
         if (aktindex == 0){
@@ -529,16 +529,16 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         if (aktindex == (ROIInfo.length-1)){
             document.getElementById("moveNext").disabled = true;
         }
-	
+
         ShowMultiplier();
-    
+
         document.getElementById("lockAspectRatio").checked = lockAspectRatio;
         document.getElementById("lockSizes").checked = lockSizes;
-       
+
         document.getElementById("refx").value = ROIInfo[aktindex]["x"];
-        document.getElementById("refy").value = ROIInfo[aktindex]["y"];  
-        document.getElementById("refdx").value = ROIInfo[aktindex]["dx"];  
-        document.getElementById("refdy").value = ROIInfo[aktindex]["dy"];  
+        document.getElementById("refy").value = ROIInfo[aktindex]["y"];
+        document.getElementById("refdx").value = ROIInfo[aktindex]["dx"];
+        document.getElementById("refdy").value = ROIInfo[aktindex]["dy"];
         document.getElementById("CCW").checked = ROIInfo[aktindex]["CCW"] == "true";
         document.getElementById("Hidden").checked = ROIInfo[aktindex]["Hidden"] == "true";
 
@@ -548,22 +548,22 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         rect.h = ROIInfo[aktindex]["dy"];
         draw();
     }
-    
+
     function loadCanvas(dataURL) {
         var canvas = document.getElementById('canvas');
         var context = canvas.getContext('2d');
-    
+
         imageObj.onload = function() {
             canvas.width = this.width;
             canvas.height = this.height;
             drawImage();
             draw();
         };
-    
+
         imageObj.src = dataURL;
     }
-    
-    function getCoords(elem) { 
+
+    function getCoords(elem) {
         // crossbrowser version
         var box = elem.getBoundingClientRect();
         var body = document.body;
@@ -586,33 +586,33 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             }
         }
     }
-    
+
     async function init() {
         openDescription();
         domainname = getDomainname();
-		
+
 		if (!await loadConfig(domainname)) {
 			firework.launch('Configuration could not be loaded! Please reload the page!', 'danger', 30000);
 			return;
 		}
-	
+
         ParseConfig();
-        param = getConfigParameters(); 
+        param = getConfigParameters();
         cofcat = getConfigCategory();
-		
+
         canvas.addEventListener('mousedown', mouseDown, false);
         canvas.addEventListener('mouseup', mouseUp, false);
         canvas.addEventListener('mousemove', mouseMove, false);
-        loadCanvas(domainname + "/fileserver/config/reference.jpg");		
-		
+        loadCanvas(domainname + "/fileserver/config/reference.jpg");
+
         UpdateNUMBERS();
 
         /* Check if the ROIs have same dy and dx. If so, tick the sync checkbox */
         var all_dx_dy_Identical = true;
-		
+
         if (ROIInfo.length > 1) {
             for (var i = 1; i < (ROIInfo.length); ++i) { // 2nd .. last ROI
-                if (parseInt(ROIInfo[i].dx) != parseInt(ROIInfo[0].dx) || parseInt(ROIInfo[i].dy) != parseInt(ROIInfo[0].dy)) { 
+                if (parseInt(ROIInfo[i].dx) != parseInt(ROIInfo[0].dx) || parseInt(ROIInfo[i].dy) != parseInt(ROIInfo[0].dy)) {
                     all_dx_dy_Identical = false;
                     break;
                 }
@@ -642,7 +642,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         context.save();
         context.drawImage(imageObj, 0, 0);
         // context.restore();
-    }  
+    }
 
     function UpdateNUMBERS(_sel) {
         zw = getNUMBERInfo();
@@ -657,7 +657,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             var option = document.createElement("option");
             option.text = zw[i]["name"];
             option.value = i;
-            _index.add(option); 
+            _index.add(option);
 
             if (typeof _sel !== 'undefined') {
                 if (zw[i]["name"] == _sel) {
@@ -679,7 +679,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         }
 
         erg = RenameNUMBER(_delete, _numbernew);
-	    
+
         if (erg != "") {
             firework.launch(erg, 'danger', 30000);
         }
@@ -695,7 +695,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         }
 
         erg = CreateNUMBER(_numbernew);
-	    
+
         if (erg != "") {
             firework.launch(erg, 'danger', 30000);
         }
@@ -715,7 +715,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
                 firework.launch(erg, 'danger', 30000);
             }
             UpdateNUMBERS();
-        }	    
+        }
     }
 
     function drawTextBG(context, txt, x, y, padding) {
@@ -731,18 +731,18 @@ The following settings are only used for easier setup, they are <b>not</b> persi
     }
 
     function draw() {
-        if (typeof ROIInfo === 'undefined') { 
+        if (typeof ROIInfo === 'undefined') {
             // During init, ROIInfo is not defined yet
             return;
         }
-    
+
         var canvas = document.getElementById('canvas');
         var context = canvas.getContext('2d');
         context.drawImage(imageObj, 0, 0);
 
         if (ROIInfo.length == 0) {
             return;
-        } 
+        }
 
         context.font = "15px Arial";
         context.fillStyle = "red";
@@ -762,7 +762,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
                 }
             }
 
-            if (document.getElementById("showall").checked) {		
+            if (document.getElementById("showall").checked) {
                 for (var _nb = 0; _nb < ROIInfo.length; _nb++) {
                     if (_nb != _number) {
                         lw = 2;
@@ -773,15 +773,15 @@ The following settings are only used for easier setup, they are <b>not</b> persi
                         var dx = parseInt(ROIInfo[_nb].dx) + parseInt(lw);
                         var dy = parseInt(ROIInfo[_nb].dy) + parseInt(lw);
                         context.strokeRect(x0, y0, dx, dy);
-                    
+
                         drawTextBG(context, ROIInfo[_nb]["name"] + (ROIInfo[_nb]["CCW"] == "true" ? " (CCW)" : "") + (ROIInfo[_nb]["Hidden"] == "true" ? " (covered)" : ""), x0+dx/2-0.5, y0-13, 5);
-                    
+
                         lw = 1;
                         var x0 = parseInt(ROIInfo[_nb].x) - parseInt(lw/2);
                         var y0 = parseInt(ROIInfo[_nb].y) - parseInt(lw/2);
                         var dx = parseInt(ROIInfo[_nb].dx) + parseInt(lw);
                         var dy = parseInt(ROIInfo[_nb].dy) + parseInt(lw);
-                        context.strokeRect(x0, y0, dx, dy); 
+                        context.strokeRect(x0, y0, dx, dy);
                         context.lineWidth = lw;
                         context.beginPath();
                         // context.arc (x0+dx/2, y0+dy/2, dx/2, 0, 2 * Math.PI);
@@ -790,7 +790,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
                         context.lineTo(x0+dx/2, y0+dy);
                         context.moveTo(x0, y0+dy/2);
                         context.lineTo(x0+dx, y0+dy/2);
-                        context.stroke();  
+                        context.stroke();
                     }
                 }
             }
@@ -814,11 +814,11 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             context.lineTo(x0+dx/2, y0+dy);
             context.moveTo(x0, y0+dy/2);
             context.lineTo(x0+dx, y0+dy/2);
-            context.stroke();   
-            ROIInfo[aktindex]["x"] = rect.startX;       
-            ROIInfo[aktindex]["y"] = rect.startY;       
-            ROIInfo[aktindex]["dx"] = rect.w;       
-            ROIInfo[aktindex]["dy"] = rect.h;       
+            context.stroke();
+            ROIInfo[aktindex]["x"] = rect.startX;
+            ROIInfo[aktindex]["y"] = rect.startY;
+            ROIInfo[aktindex]["dx"] = rect.w;
+            ROIInfo[aktindex]["dy"] = rect.h;
         }
     }
 
@@ -848,7 +848,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
         document.getElementById("refdx").value = rect.w;
         document.getElementById("refdy").value = rect.h;
         document.getElementById("refx").value = rect.startX;
-        document.getElementById("refy").value = rect.startY;    
+        document.getElementById("refy").value = rect.startY;
     }
 
     function mouseMove(e) {
@@ -892,15 +892,15 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             zw = getCoords(this);
             x = mouseX;
             y = mouseY;
-            
+
             context.lineWidth = 2;
             context.strokeStyle = "#00FF00";
-            context.beginPath(); 
+            context.beginPath();
             context.moveTo(0,y);
             context.lineTo(canvas.width, y);
             context.moveTo(x, 0);
             context.lineTo(x, canvas.height);
-            context.stroke();            
+            context.stroke();
         }
     }
 
@@ -914,8 +914,8 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             }
 
             rect.startX = document.getElementById("refx").value;
-            rect.startY = document.getElementById("refy").value; 
-            draw();            
+            rect.startY = document.getElementById("refy").value;
+            draw();
         }
         document.getElementById("saveroi").disabled = false;
     }
@@ -930,8 +930,8 @@ The following settings are only used for easier setup, they are <b>not</b> persi
             }
 
             rect.startX = document.getElementById("refx").value;
-            rect.startY = document.getElementById("refy").value; 
-            draw();            
+            rect.startY = document.getElementById("refy").value;
+            draw();
         }
         document.getElementById("saveroi").disabled = false;
     }
@@ -959,7 +959,7 @@ The following settings are only used for easier setup, they are <b>not</b> persi
     function numberChanged() {
         aktindex = 0;
         UpdateROIs();
-    }    
+    }
 
     init();
 

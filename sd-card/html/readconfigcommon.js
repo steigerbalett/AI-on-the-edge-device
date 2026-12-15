@@ -18,18 +18,18 @@ async function UpdateConfig(zw, _index, _enhance, _domainname) {
 
 function createReader(file) {
      var image = new Image();
-	 
+
      reader.onload = function(evt) {
          var image = new Image();
-		 
+
          image.onload = function(evt) {
              var width = this.width;
              var height = this.height;
          };
-		 
-         image.src = evt.target.result; 
+
+         image.src = evt.target.result;
      };
-	 
+
      reader.readAsDataURL(file);
  }
 
@@ -37,17 +37,17 @@ function createReader(file) {
 function ZerlegeZeile(input, delimiter = " =\t\r") {
     var Output = Array(0);
 //          delimiter = " =,\t";
-     
-    /* The input can have multiple formats: 
+
+    /* The input can have multiple formats:
      *  - key = value
      *  - key = value1 value2 value3 ...
      *  - key value1 value2 value3 ...
-     *  
+     *
      * Examples:
      *  - ImageSize = VGA
-     *  - IO0 = input disabled 10 false false 
+     *  - IO0 = input disabled 10 false false
      *  - main.dig1 28 144 55 100 false
-     * 
+     *
      * This causes issues eg. if a password key has a whitespace or equal sign in its value.
      * As a workaround and to not break any legacy usage, we enforce to only use the
      * equal sign, if the key is "password"
@@ -62,7 +62,7 @@ function ZerlegeZeile(input, delimiter = " =\t\r") {
         input = trim(input, delimiter);
         var pos = findDelimiterPos(input, delimiter);
         var token;
-        
+
 		while (pos > -1) {
             token = input.substr(0, pos);
             token = trim(token, delimiter);
@@ -71,23 +71,23 @@ function ZerlegeZeile(input, delimiter = " =\t\r") {
             input = trim(input, delimiter);
             pos = findDelimiterPos(input, delimiter);
         }
-        
+
 		Output.push(input);
     }
-     
+
     return Output;
-}    
+}
 
 
 function findDelimiterPos(input, delimiter) {
     var pos = -1;
     var zw;
     var akt_del;
-     
+
     for (var anz = 0; anz < delimiter.length; ++anz) {
         akt_del = delimiter[anz];
         zw = input.indexOf(akt_del);
-        
+
 		if (zw > -1) {
             if (pos > -1) {
                 if (zw < pos) {
@@ -99,29 +99,29 @@ function findDelimiterPos(input, delimiter) {
 			}
         }
     }
-    
+
 	return pos;
 }
-     
+
 
 function trim(istring, adddelimiter) {
     while ((istring.length > 0) && (adddelimiter.indexOf(istring[0]) >= 0)) {
         istring = istring.substr(1, istring.length-1);
     }
-          
+
     while ((istring.length > 0) && (adddelimiter.indexOf(istring[istring.length-1]) >= 0)) {
         istring = istring.substr(0, istring.length-1);
     }
 
     return istring;
 }
-     
+
 
 function getConfig() {
     return config_gesamt;
 }
 
-     
+
 async function loadConfig(_domainname) {
     try {
         const response = await fetch(_domainname + "/fileserver/config/config.ini");
@@ -141,14 +141,14 @@ async function loadConfig(_domainname) {
 function dataURLtoBlob(dataurl) {
     var arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1],
           bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n);
-    
+
 	while(n--){
         u8arr[n] = bstr.charCodeAt(n);
     }
-    
+
 	return new Blob([u8arr], {type:mime});
-}	
- 
+}
+
 
 async function FileCopyOnServer(_source, _target, _domainname = "") {
     try {

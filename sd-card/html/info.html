@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en"> 
+<html lang="en" xml:lang="en">
 <head>
 <title>Info</title>
 <meta charset="UTF-8" />
@@ -26,7 +26,7 @@
     border-collapse: collapse;
     margin-bottom: 20px;
   }
-  
+
   th {
     text-align: left;
     width: 30%;
@@ -43,7 +43,7 @@
   }
 </style>
 
-<script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script> 
+<script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
 </head>
 
 <body>
@@ -111,20 +111,20 @@ This firmware is a fork: <a href="https://github.com/steigerbalett/AI-on-the-edg
             if (!field) {
                 return;
             }
-    
+
             if (value === undefined || value === null || value === "") {
                 field.value = "N/A";
             } else {
                 field.value = String(value) + (suffix || "");
             }
         }
-    
+
         function formatStartTime(value)
         {
             if (!value || value.length < 15) {
                 return value || "";
             }
-    
+
             // Input format: YYYYMMDD-HHMMSS
             return value.substr(6, 2) + "." +
                    value.substr(4, 2) + "." +
@@ -133,13 +133,13 @@ This firmware is a fork: <a href="https://github.com/steigerbalett/AI-on-the-edg
                    value.substr(11, 2) + ":" +
                    value.substr(13, 2);
         }
-    
+
         function formatBuildTime(value)
         {
             if (!value || value.length < 16) {
                 return value || "";
             }
-    
+
             // Input format: YYYY-MM-DD HH:MM
             return value.substr(8, 2) + "." +
                    value.substr(5, 2) + "." +
@@ -147,7 +147,7 @@ This firmware is a fork: <a href="https://github.com/steigerbalett/AI-on-the-edg
                    value.substr(11, 2) + ":" +
                    value.substr(14, 2);
         }
-    
+
 
         function colorFragmentation(value)
         {
@@ -194,33 +194,33 @@ This firmware is a fork: <a href="https://github.com/steigerbalett/AI-on-the-edg
                 if (this.readyState !== 4) {
                     return;
                 }
-    
+
                 if (this.status !== 200) {
                     console.error("Could not load system information:", this.status);
                     return;
                 }
-    
+
                 try {
                     var response = JSON.parse(this.responseText);
                     var info = Array.isArray(response) ? response[0] : response;
                     if (!info || typeof info !== "object") {
                         throw new Error("Invalid system information response");
                     }
-    
+
                     setOutput("starttime", formatStartTime(info.starttime));
                     setOutput("uptime", info.uptime);
                     setOutput("firmware", info.firmwareVersion || info.firmware);
                     setOutput("build-time", formatBuildTime(info.buildtime));
                     setOutput("web-ui", info.html);
-    
+
                     setOutput("chip-cores", info.chipCores);
                     setOutput("chip-revision", info.chipRevision);
                     setOutput("chip-features", info.chipFeatures);
-    
+
                     setOutput("hostname", info.hostname);
                     setOutput("IP-address", info.IPv4);
                     setOutput("wlan-ssid", info.SSID);
-    
+
                     setOutput("SDCardManufacturer", info.sdCardManufacturer);
                     setOutput("SDCardName", info.sdCardName);
                     setOutput("SDCardCapacity", info.sdCardCapacity, " MB");
@@ -228,7 +228,7 @@ This firmware is a fork: <a href="https://github.com/steigerbalett/AI-on-the-edg
                     setOutput("SDCardPartitionSize", info.sdCardPartitionSize, " MB");
                     setOutput("SDCardFreePartitionSpace", info.sdCardFreePartitionSpace, " MB");
                     setOutput("SDCardPartitionAllocationSize", info.sdCardPartitionAllocationSize, " byte");
-    
+
                     setOutput("RAMTotalFree", info.RAMTotalFree, " byte");
                     setOutput("ExtRAMFree", info.ExtRAMFree, " byte");
                     setOutput("ExtRAMLargestFree", info.ExtRAMLargestFree, " byte");
@@ -242,11 +242,11 @@ This firmware is a fork: <a href="https://github.com/steigerbalett/AI-on-the-edg
                     console.error("Could not parse system information:", error);
                 }
             };
-    
+
             request.open("GET", getDomainname() + "/sysinfo", true);
             request.send();
         }
-    
+
         loadSystemInfo();
         window.setInterval(loadSystemInfo, 10000);
     </script>

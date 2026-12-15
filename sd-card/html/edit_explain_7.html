@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en"> 
+<html lang="en" xml:lang="en">
 <head>
 <title>AI on the edge</title>
 <meta charset="UTF-8" />
@@ -14,13 +14,13 @@ p {font-size: 1em;}
 .button {
 	padding: 5px 10px;
     width: 205px;
-	font-size: 16px;	
+	font-size: 16px;
 }
 
 
 </style>
 <link href="firework.css?v=$COMMIT_HASH" rel="stylesheet">
-<script type="text/javascript" src="jquery.min.js?v=$COMMIT_HASH"></script>  
+<script type="text/javascript" src="jquery.min.js?v=$COMMIT_HASH"></script>
 <script type="text/javascript" src="firework.js?v=$COMMIT_HASH"></script>
 </head>
 
@@ -32,28 +32,28 @@ p {font-size: 1em;}
         Congratulations! You have completed the initial setup and you are now ready to restart to the regular operation mode!
     </p>
     <p>
-        Once you push the button below, the setup mode will be completed and the device will be automatically restart to regular web interface. 
+        Once you push the button below, the setup mode will be completed and the device will be automatically restart to regular web interface.
        If configuration is error free, the device will automatically start with first processing. It will take some time until you get the first reading.
     </p>
     <p>
         <button class="button" onclick="reboot()">Complete Setup + Reboot</button>
     </p>
 
-    <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script> 
-    <script type="text/javascript" src="readconfigparam.js?v=$COMMIT_HASH"></script> 
-    <script type="text/javascript" src="readconfigcommon.js?v=$COMMIT_HASH"></script> 
+    <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
+    <script type="text/javascript" src="readconfigparam.js?v=$COMMIT_HASH"></script>
+    <script type="text/javascript" src="readconfigcommon.js?v=$COMMIT_HASH"></script>
 
     <script type="text/javascript">
-    
+
     async function reboot() {
         if (confirm("Do you want to complete the setup mode and switch to regular web interface?")) {
-            domainname = getDomainname(); 
+            domainname = getDomainname();
             if (!(await loadConfig(domainname))) {
                 firework.launch('Setup mode could not be deactivated! Please try again!', 'danger', 30000);
                 return;
             }
 
-            // ParseConfig();	
+            // ParseConfig();
             // param = getConfigParameters();
             ParseConfig();
     param = getConfigParameters();

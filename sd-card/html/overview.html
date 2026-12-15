@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en"> 
+<html lang="en" xml:lang="en">
 <head>
 <title>Overview</title>
 <meta charset="UTF-8" />
@@ -13,7 +13,7 @@
 	height:100%;
 	color:darkslategray;
 	}
-	
+
 .tg th{
 	min-width:325px;
 	width:325px;
@@ -79,52 +79,52 @@
 				</div>
 				<img style="padding-left: 5px; padding-top: 0px; max-width:100%; width:100%; height:auto;" id="img" src="">
 			</td>
-		</tr>	 
-		<tr>	
+		</tr>
+		<tr>
 			<td class="tg-2">
 				<div id="value"></div>
-			</td>	
+			</td>
 		</tr>
 		<tr>
 			<th class="th">Previous Value</th>
-		</tr>	
-		<tr>	
+		</tr>
+		<tr>
 			<td class="tg-2">
 				<div id="prevalue"></div>
-			</td>	
+			</td>
 		</tr>
 		<tr>
 			<th class="th">Raw Value</th>
-		</tr>	
-		<tr>	
+		</tr>
+		<tr>
 			<td class="tg-2">
 				<div id="raw"></div>
-			</td>	
+			</td>
 		</tr>
 		<tr>
 			<th class="th">Value Status</th>
-		</tr>	
-		<tr>	
+		</tr>
+		<tr>
 			<td class="tg-2">
 				<div id="error"></div>
-			</td>	
+			</td>
 		</tr>
 		<tr>
 			<th class="th">Process State</th>
-		</tr>	
-		<tr>	
+		</tr>
+		<tr>
 			<td class="tg-3">
 				<div id="statusflow" ></div>
 			</td>
-		</tr>  
+		</tr>
 		<tr>
 			<th class="th">System Info</th>
-		</tr>	
-		<tr>	
+		</tr>
+		<tr>
 			<td class="tg-4">
 				<div id="sntp_date" ></div>
-				<div id="timestamp" ></div>	
-				<div id="cputemp" ></div>	
+				<div id="timestamp" ></div>
+				<div id="cputemp" ></div>
 				<div id="rssi" ></div>
 				<div>
 					<span id="uptime" ></span>
@@ -135,9 +135,9 @@
 	</table>
 
 	<script type="text/javascript" src="jquery.min.js?v=$COMMIT_HASH"></script>
-	<script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script> 
+	<script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
 	<script type="text/javascript" src="readconfigcommon.js?v=$COMMIT_HASH"></script>
-	
+
 	<script type="text/javascript">
 		function addZero(i) {
 			if (i < 10) {
@@ -268,7 +268,7 @@
 		}
 
 		function loadStatus() {
-			url = domainname + '/statusflow';     
+			url = domainname + '/statusflow';
 			var xhttp = new XMLHttpRequest();
 			xhttp.onreadystatechange = function() {
 				if (this.readyState == 4 && this.status == 200) {
@@ -276,13 +276,13 @@
 					$('#statusflow').html(_rsp);
 				}
 			}
-			
+
 			xhttp.open("GET", url, true);
 			xhttp.send();
 		}
 
 		function loadCPUTemp() {
-			url = domainname + '/cpu_temperature';     
+			url = domainname + '/cpu_temperature';
 			var xhttp = new XMLHttpRequest();
 			xhttp.onreadystatechange = function() {
 				if (this.readyState == 4 && this.status == 200) {
@@ -290,18 +290,18 @@
 					$('#cputemp').html("CPU Temperature: " +_rsp + "°C");
 				}
 			}
-			
+
 			xhttp.open("GET", url, true);
 			xhttp.send();
 		}
 
 		function loadRSSI() {
-			url = domainname + '/rssi';     
+			url = domainname + '/rssi';
 			var xhttp = new XMLHttpRequest();
 			xhttp.onreadystatechange = function() {
 				if (this.readyState == 4 && this.status == 200) {
 					var _rsp = xhttp.responseText;
-				
+
 					if (_rsp >= -55) {
 						$('#rssi').html("WIFI Signal: Excellent (" + _rsp + "dBm)");
 					}
@@ -319,9 +319,9 @@
 					}
 				}
 			}
-			
+
 			xhttp.open("GET", url, true);
-			xhttp.send();		
+			xhttp.send();
 		}
 
 		function loadSntpDate() {
@@ -339,7 +339,7 @@
 		}
 
 		function loadUptime() {
-			url = domainname + '/uptime';     
+			url = domainname + '/uptime';
 			var xhttp = new XMLHttpRequest();
 			xhttp.onreadystatechange = function() {
 				if (this.readyState == 4 && this.status == 200) {
@@ -347,13 +347,13 @@
 					$('#uptime').html("Uptime: " + _rsp);
 				}
 			}
-			
+
 			xhttp.open("GET", url, true);
 			xhttp.send();
 		}
 
 		function loadRoundCounter() {
-			url = domainname + '/info?type=Round';     
+			url = domainname + '/info?type=Round';
 			var xhttp = new XMLHttpRequest();
 			xhttp.onreadystatechange = function() {
 				if (this.readyState == 4 && this.status == 200) {
@@ -361,19 +361,19 @@
 					$('#round').html("(Round: " + _rsp + ")");
 				}
 			}
-			
+
 			xhttp.open("GET", url, true);
 			xhttp.send();
 		}
 
 		function loadValue(_type, _div, _style) {
-			url = domainname + '/value?all=true&type=' + _type;     
+			url = domainname + '/value?all=true&type=' + _type;
 			var xhttp = new XMLHttpRequest();
 			xhttp.onreadystatechange = function() {
 				if (this.readyState == 4 && this.status == 200) {
 					var _rsp = xhttp.responseText;
 					var _split = _rsp.split("\r");
-					
+
 					if (typeof _style == undefined) {
 						out = "<table>";
 					}
@@ -383,7 +383,7 @@
 
 					if (_split.length == 1) {
 						var _zer = ZerlegeZeile(_split[0], "\t")
-					
+
 						if (_zer.length > 1) {
 							out = _zer[1];
 						}
@@ -394,13 +394,13 @@
 					else {
 						for (var j = 0; j < _split.length; ++j) {
 							var _zer = ZerlegeZeile(_split[j], "\t")
-						
+
 							if (_zer.length == 1) {
-								out = out + "<tr><td style=\"width: 22%; padding: 3px 5px; text-align: left; vertical-align:middle; border: 1px solid lightgrey\">" + 
-								_zer[0] + "</td><td style=\"padding: 3px 5px; text-align: left; vertical-align:middle; border: 1px solid lightgrey\"> </td></tr>"; 
+								out = out + "<tr><td style=\"width: 22%; padding: 3px 5px; text-align: left; vertical-align:middle; border: 1px solid lightgrey\">" +
+								_zer[0] + "</td><td style=\"padding: 3px 5px; text-align: left; vertical-align:middle; border: 1px solid lightgrey\"> </td></tr>";
 							}
 							else {
-								out = out + "<tr><td style=\"width: 22%; padding: 3px 5px; text-align: left; vertical-align:middle; border: 1px solid lightgrey\">" + 
+								out = out + "<tr><td style=\"width: 22%; padding: 3px 5px; text-align: left; vertical-align:middle; border: 1px solid lightgrey\">" +
 								_zer[0] + "</td><td style=\"padding: 3px 5px; text-align: left; vertical-align:middle; border: 1px solid lightgrey\" >" + _zer[1] + "</td></tr>";
 							}
 						}
@@ -409,9 +409,9 @@
 				document.getElementById(_div).innerHTML = out;
 				}
 			};
-			
+
 			xhttp.open("GET", url, true);
-			xhttp.send();		
+			xhttp.send();
 		}
 
 		function init(){

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <title>Alignment markers</title>
- 
+
     <style>
         h1 {font-size: 2em;}
         h2 {font-size: 1.5em; margin-block-start: 0.0em; margin-block-end: 0.2em;}
@@ -17,14 +17,14 @@
             padding: 3px 5px;
             display: inline-block;
             border: 1px solid #ccc;
-            font-size: 16px; 
+            font-size: 16px;
         }
 
         input[type=text] {
             padding: 3px 5px;
             display: inline-block;
             border: 1px solid #ccc;
-            font-size: 16px; 
+            font-size: 16px;
         }
 
         input:out-of-range {
@@ -36,7 +36,7 @@
             padding: 3px 5px;
             display: inline-block;
             border: 1px solid #ccc;
-            font-size: 16px; 
+            font-size: 16px;
             margin-right: 10px;
             min-width: 100px;
             vertical-align: middle;
@@ -79,7 +79,7 @@
             transform: translate(-50%,-50%);
             -ms-transform: translate(-50%,-50%);
         }
-        
+
         #reboot_button {
             float: none;
             background-color: #f44336;
@@ -105,14 +105,14 @@
     <div id="overlay">
         <div id="overlaytext"></div>
     </div>
-	
+
     <h2>Alignment Markers</h2>
     <details id="desc_details" style="font-size:16px">
-        <summary><b>CLICK HERE</b> for usage description. More infos in documentation:   
+        <summary><b>CLICK HERE</b> for usage description. More infos in documentation:
             <a href=https://jomjol.github.io/AI-on-the-edge-device-docs/Alignment/ target=_blank>Alignment</a>
         </summary>
         <p>
-            Two alignment markers with clear contour and proper contrast are needed to identify unique "fix points" on the image. 
+            Two alignment markers with clear contour and proper contrast are needed to identify unique "fix points" on the image.
             The marker area should be not be part of the variable area of ROI evaluation. Please find more information in documenation:
             <a href=https://jomjol.github.io/AI-on-the-edge-device-docs/Alignment/ target=_blank>Alignment</a>
         </p>
@@ -123,7 +123,7 @@
         </p>
         <p>
             After definition of both alignment marker is completed don't forget to save with the <b>"Save New Marker"</b> button!<br>
-            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
+            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps
             (reference image, alignment, ROI configuration) are completed to activate new configuration.</span>
         </p>
     </details>
@@ -135,9 +135,9 @@
             <col span="1" style="width: 33.3%;">
             <col span="1" style="width: 33.3%;">
         </colgroup>
-	
+
         <tr>
-            <td>Marker: 
+            <td>Marker:
                 <select id="index" name="reference" onchange="ChangeSelection()">
                     <option value="0" selected>Marker 1</option>
                     <option value="1" >Marker 2</option>
@@ -146,29 +146,29 @@
             </td>
             <td colspan="2" style="padding-left: 22px; color: grey;">Filename: <output type="text" name="name" id="name" onchange="namechanged()"></td>
         </tr>
-	  
+
         <tr>
             <td style="padding-top: 10px">x: <input type="number" name="refx" id="refx" step=1 onchange="valuemanualchanged()"></td>
             <td style="padding-top: 10px">dx: <input type="number" name="refdx" id="refdx" step=1 onchange="valuemanualchanged()"></td>
-            <td rowspan="2" style="padding-top: 10px;"><button style="color:black;" type="button" class="button" id="updatemarker" onclick="CutOutReference()">Update Marker</button></td>	
+            <td rowspan="2" style="padding-top: 10px;"><button style="color:black;" type="button" class="button" id="updatemarker" onclick="CutOutReference()">Update Marker</button></td>
         </tr>
-	  
+
         <tr>
             <td>y: <input type="number" name="refy" id="refy" step=1 onchange="valuemanualchanged()"></td>
             <td>dy: <input type="number" name="refdy" id="refdy" step=1 onchange="valuemanualchanged()"></td>
         </tr>
-	  
+
         <tr>
             <td style="vertical-align: bottom;">Selected Image Area:</td>
             <td style="vertical-align: bottom;">Resulting Marker:</td>
-            <td><button style="color:black;" type="button" class="button" id="enhancecontrast" onclick="EnhanceContrast()">Enhance Image Contrast</button></td>	
-        </tr> 
-	  
+            <td><button style="color:black;" type="button" class="button" id="enhancecontrast" onclick="EnhanceContrast()">Enhance Image Contrast</button></td>
+        </tr>
+
         <tr>
             <td style="height:70px; vertical-align: top;"><img id="img_ref_org" src = ""></td>    <!--/img_tmp/ref_zw_org.jpg-->
             <td style="height:70px; vertical-align: top;"><img id="img_ref" src = ""></td>        <!--/img_tmp/ref_zw.jpg-->
         </tr>
-	  
+
         <tr>
             <td style="vertical-align:bottom;"><b>Reference Image:</b></td>
             <td></td>
@@ -176,7 +176,7 @@
                 <button style="font-weight:bold; color:black;" type="submit" class="button" id="savemarker" onclick="SaveToConfig()">Save New Marker</button>
             </td>
         </tr>
-	  
+
         <tr>
             <td colspan="3"><canvas id="canvas" crossorigin></canvas></td>
         </tr>
@@ -197,9 +197,9 @@
             domainname = getDomainname(),
             neueref1,
             neueref2,
-            cofcat,	
+            cofcat,
             param;
-    
+
         function doReboot() {
             var stringota = domainname + "/reboot";
             window.location = stringota;
@@ -207,7 +207,7 @@
             window.location.assign(stringota);
             window.location.replace(stringota);
         }
-    
+
         function UpdateMarkerHint() {
             var hint = document.getElementById("markerhint");
             var sel = document.getElementById("index");
@@ -239,7 +239,7 @@
         function ChangeSelection(){
             aktindex = parseInt(document.getElementById("index").value);
             UpdateMarkerHint();
-	
+
             if (aktindex == 0 && neueref1 == 1) {
                 UpdateReference();
             }
@@ -262,7 +262,7 @@
             async function task() {
                 while (true) {
                     WriteConfigININew();
-    
+
                     if (neueref1 == 1 && neueref2 == 1) {
                         await UpdateConfigReferences(domainname);
                     }
@@ -311,9 +311,9 @@
 
             refInfo[aktindex]["name"] = document.getElementById("name").value;
             refInfo[aktindex]["x"] = document.getElementById("refx").value;
-            refInfo[aktindex]["y"] = document.getElementById("refy").value; 
+            refInfo[aktindex]["y"] = document.getElementById("refy").value;
             refInfo[aktindex]["dx"] = document.getElementById("refdx").value;
-            refInfo[aktindex]["dy"] = document.getElementById("refdy").value;       
+            refInfo[aktindex]["dy"] = document.getElementById("refdy").value;
 
             var enhanceCon = true;
             var durchlaufe = 0;
@@ -329,13 +329,13 @@
                         firework.launch('Enhancing Image Contrast aborted, timeout!', 'danger', 5000);
                         return;
                     }
-		
+
                     var ret = await MakeRefImageZW(refInfo[aktindex], enhanceCon, domainname);
-			
+
                     if (ret) {
                         UpdateReference();
                         document.getElementById("overlay").style.display = "none";
-				
+
                         if (aktindex == 0) {
                             neueref1 = 1;
                         }
@@ -361,7 +361,7 @@
                 }
             }
 
-            setTimeout(function() { 
+            setTimeout(function() {
                 // Delay so the overlay gets shown
                 task();
             }, 1);
@@ -370,7 +370,7 @@
         function UpdateReference(){
             document.getElementById("img_ref").onload = function () {
                 document.getElementById("refdx").value = this.width;
-                document.getElementById("refdy").value = this.height;   
+                document.getElementById("refdy").value = this.height;
                 refInfo[aktindex]["dx"] = this.width;
                 refInfo[aktindex]["dy"] = this.height;
                 rect.w = document.getElementById("refdx").value;
@@ -388,25 +388,25 @@
 
             document.getElementById("name").value = refInfo[aktindex]["name"];
             document.getElementById("refx").value = refInfo[aktindex]["x"];
-            document.getElementById("refy").value = refInfo[aktindex]["y"];  
+            document.getElementById("refy").value = refInfo[aktindex]["y"];
             rect.startX = document.getElementById("refx").value;
-            rect.startY = document.getElementById("refy").value; 
-            draw();      
+            rect.startY = document.getElementById("refy").value;
+            draw();
         }
 
         function loadCanvas(dataURL) {
             var canvas = document.getElementById('canvas');
             var context = canvas.getContext('2d');
-    
+
             imageObj.onload = function() {
                 canvas.width = this.width;
                 canvas.height = this.height;
                 drawImage();
             };
-    
+
             imageObj.src = dataURL;
         }
-    
+
         function getCoords(elem) { // crossbrowser version
             var box = elem.getBoundingClientRect();
             var body = document.body;
@@ -419,7 +419,7 @@
             var left = box.left + scrollLeft - clientLeft;
             return { top: Math.round(top), left: Math.round(left) };
         }
-   
+
         /* hash #description open the details part of the page */
         function openDescription() {
             if(window.location.hash) {
@@ -444,7 +444,7 @@
             var _filenameurl = refInfo[aktindex]["name"];
             var url = domainname + "/fileserver" + _filenameurl + "?"  + Date.now();
             document.getElementById("img_ref").src = url;
-	
+
             _filenameurl = _filenameurl.replace(".jpg", "_org.jpg");
             var url = domainname + "/fileserver" + _filenameurl +  "?" + Date.now();
             document.getElementById("img_ref_org").src = url;
@@ -455,11 +455,11 @@
             rect.startX = document.getElementById("refx").value;
             rect.startY = document.getElementById("refy").value;
             draw();
-        }	
-	
+        }
+
         async function init() {
             openDescription();
-	
+
             document.getElementById("updatemarker").disabled = false;
             // document.getElementById("savemarker").disabled = true;
             // document.getElementById("enhancecontrast").disabled = true;
@@ -479,7 +479,7 @@
             canvas.addEventListener('mousedown', mouseDown, false);
             canvas.addEventListener('mouseup', mouseUp, false);
             canvas.addEventListener('mousemove', mouseMove, false);
-            loadCanvas(domainname + "/fileserver/config/reference.jpg");	
+            loadCanvas(domainname + "/fileserver/config/reference.jpg");
 
             refInfo = GetReferencesInfo();
 
@@ -497,14 +497,14 @@
             context.save();
             context.drawImage(imageObj, 0, 0);
             // context.restore();
-        }  
+        }
 
         function CutOutReference(){
             document.getElementById("overlay").style.display = "block";
             document.getElementById("overlaytext").innerHTML = "Updating marker...";
 
             refInfo[aktindex]["x"] = document.getElementById("refx").value;
-            refInfo[aktindex]["y"] = document.getElementById("refy").value; 
+            refInfo[aktindex]["y"] = document.getElementById("refy").value;
             refInfo[aktindex]["dx"] = document.getElementById("refdx").value;
             refInfo[aktindex]["dy"] = document.getElementById("refdy").value;
 
@@ -524,19 +524,19 @@
                     }
 
                     var ret = await MakeRefImageZW(refInfo[aktindex], enhanceCon, domainname);
-            
+
                     if (ret) {
                         UpdateReference();
-				
+
                         document.getElementById("updatemarker").disabled = false;
                         // document.getElementById("savemarker").disabled = false;
                         // document.getElementById("enhancecontrast").disabled = false;
 
                         EnDisableItem(true, "savemarker", true);
                         EnDisableItem(true, "enhancecontrast", true);
-				
+
                         document.getElementById("overlay").style.display = "none";
-				
+
                         if (aktindex == 0) {
                             neueref1 = 1;
                         }
@@ -566,7 +566,7 @@
                 }
             }
 
-            setTimeout(function() { 
+            setTimeout(function() {
                 // Delay so the overlay gets shown
                 task();
             }, 1);
@@ -588,14 +588,14 @@
                 ctx.lineTo(w, h-i);
                 ctx.stroke();
             }
-	
+
             for (i = w/2; i < w; i += 100) {
                 ctx.moveTo(i, 0);
                 ctx.lineTo(i, h);
                 ctx.stroke();
                 ctx.moveTo(w-i, 0);
                 ctx.lineTo(w-i, h);
-                ctx.stroke();                
+                ctx.stroke();
             }
             // ctx.restore();
         }
@@ -611,7 +611,7 @@
             var y0 = parseInt(rect.startY) - parseInt(lw/2);
             var dx = parseInt(rect.w) + parseInt(lw);
             var dy = parseInt(rect.h) + parseInt(lw);
-            context.strokeRect(x0, y0, dx, dy);           
+            context.strokeRect(x0, y0, dx, dy);
         }
 
         function mouseDown(e) {
@@ -619,7 +619,7 @@
             rect.startX = e.pageX - zw.left;
             rect.startY = e.pageY - zw.top;
             document.getElementById("refx").value =  rect.startX;
-            document.getElementById("refy").value =  rect.startY;    
+            document.getElementById("refy").value =  rect.startY;
             drag = true;
         }
 
@@ -640,26 +640,26 @@
 
         function mouseUp() {
             drag = false;
-    
+
             if (rect.w < 0) {
                 rect.w = -rect.w
                 rect.startX-=rect.w
             }
-    
+
             if (rect.h < 0) {
                 rect.h = -rect.h
                 rect.startY-=rect.h
             }
-        
+
             document.getElementById("refdx").value = rect.w;
             document.getElementById("refdy").value = rect.h;
             document.getElementById("refx").value = rect.startX;
-            document.getElementById("refy").value = rect.startY;    
+            document.getElementById("refy").value = rect.startY;
         }
 
         function mouseMove(e) {
             if (drag) {
-                var zw = getCoords(this)        
+                var zw = getCoords(this)
                 rect.w = (e.pageX - zw.left) - rect.startX;
                 rect.h = (e.pageY - zw.top) - rect.startY ;
                 document.getElementById("refdx").value = rect.w;
@@ -674,15 +674,15 @@
                 var zw = getCoords(this);
                 var x = e.pageX - zw.left;
                 var y = e.pageY - zw.top;
-            
+
                 context.lineWidth = 2;
                 context.strokeStyle = "#00FF00";
-                context.beginPath(); 
+                context.beginPath();
                 context.moveTo(0,y);
                 context.lineTo(canvas.width, y);
                 context.moveTo(x, 0);
                 context.lineTo(x, canvas.height);
-                context.stroke();            
+                context.stroke();
             }
         }
 
@@ -696,11 +696,11 @@
                 rect.w = document.getElementById("refdx").value;
                 rect.h = document.getElementById("refdy").value;
                 rect.startX = document.getElementById("refx").value;
-                rect.startY = document.getElementById("refy").value; 
-                draw();            
+                rect.startY = document.getElementById("refy").value;
+                draw();
             }
         }
-    
+
         init();
     </script>
 <script type="text/javascript">

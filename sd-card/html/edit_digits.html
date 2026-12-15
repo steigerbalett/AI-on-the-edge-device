@@ -31,21 +31,21 @@
 
     <h2>Digit ROI</h2>
     <details id="desc_details" style="font-size:16px">
-        <summary><b>CLICK HERE</b> for usage description. More infos in documentation: 
+        <summary><b>CLICK HERE</b> for usage description. More infos in documentation:
             <a href=https://jomjol.github.io/AI-on-the-edge-device-docs/ROI-Configuration/ target=_blank>ROI Configuration</a>
         </summary>
         <p>
-            <b>R</b>egion <b>O</b>f <b>I</b>nterest (ROI) for digit numbers can be defined on this page. If no digit numbers need to be processed, 
+            <b>R</b>egion <b>O</b>f <b>I</b>nterest (ROI) for digit numbers can be defined on this page. If no digit numbers need to be processed,
             disable digit processing by deselecting <b>"Digit ROI Processing"</b>.
         </p>
         <p>
-            By default one number sequence (a number seqence contains of 1-x digit ROIs + 1-x analog counter ROIs which are processed together) is 
+            By default one number sequence (a number seqence contains of 1-x digit ROIs + 1-x analog counter ROIs which are processed together) is
             predefined and already selected in the drop down <b>"Number sequence"</b>. If you need more than one number sequence additional
             one's can be added with the buttons next to the drop down. Each number sequence will be processed separately.
         </p>
         <p>
             Using drag and drop by mouse of by manually entering the parameters into the given fields the digit ROIs can be positined to the digit numbers
-            on the reference image. To have proper ROI definition please check the documentation: 
+            on the reference image. To have proper ROI definition please check the documentation:
             <a href=https://jomjol.github.io/AI-on-the-edge-device-docs/ROI-Configuration/ target=_blank>ROI Configuration</a>. It's very important to be
             really precise to have reliable processing. With the drop down <b>"ROI"</b> you can change between the different ROIs in the selected
             number sequence. To create new ROIs use <b>"New ROI"</b>.
@@ -53,12 +53,12 @@
         <p>
             The order of the ROIs defines the position (and therefore the multiplication factor) within the reading sequence. The position
             in the number sequence can be changed with the buttons <b>"Move ROI Lower"</b> and <b>"Move ROI Higher"</b>. The multiplication factor which is
-            shown below the ROI drop down is the multiplication factor of pure position/order in number sequence and the factor right-hand side to this is 
-            the additionally corrected by decimal shift setting (configuration, expert parameter, default: 0). 
+            shown below the ROI drop down is the multiplication factor of pure position/order in number sequence and the factor right-hand side to this is
+            the additionally corrected by decimal shift setting (configuration, expert parameter, default: 0).
         </p>
         <p>
             After definition of digit ROIs is completed don't forget to save with the <b>"Save Config"</b> button!<br>
-            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps 
+            <span class="rebootnote"><b>NOTE:</b> There is no need to perform a reboot after every saving or step. It's sufficient to reboot after all configuration steps
             (reference image, alignment, ROI configuration) are completed to activate new configuration.</span>
         </p>
     </details>
@@ -67,7 +67,7 @@
     <p>
         <input type="checkbox" id="Category_Digits_enabled" value="1"  onclick = 'EnDisableDigits()' checked>
             <label style="font-weight: bold; font-size: larger;" for="Category_Digits_enabled">Digit ROI Processing</label>
-    </p>   
+    </p>
 
 
 <div id="div1">
@@ -79,11 +79,11 @@
             <col span="1" style="width: 26%;">
             <col span="1" style="width: 26%;">
         </colgroup>
-		
+
         <tr>
             <td colspan="4" style="padding: 0px"><class id="Numbers_text" style="color:black;">Number Sequence:</class></td>
         </tr>
-		
+
         <tr>
             <td>
                 <select id="Numbers_value1" onchange="numberChanged()">
@@ -94,7 +94,7 @@
 			</td>
             <td>
 				<input class="button" type="submit" id="renameNumber" name="renameNumber" onclick="renameNumber()" value="Rename Sequence">
-			</td> 
+			</td>
             <td>
 				<input class="button" type="submit" id="removeNumber" name="removeNumber" onclick="removeNumber()" value="Delete Sequence">
 			</td>
@@ -110,11 +110,11 @@
             <col span="1" style="width: 26%;">
             <col span="1" style="width: 26%;">
         </colgroup>
-		
+
         <tr>
             <td style="padding: 0px">ROI:</td>
         </tr>
-		
+
         <tr>
             <td>
 				<select id="index" name="index" onchange="ChangeSelection()" tabindex=1></select>
@@ -124,13 +124,13 @@
 			</td>
             <td>
 				<input class="button" type="submit" id="renameROI" name="renameROI" onclick="renameROI()" value="Rename ROI">
-			</td>	  
+			</td>
             <td>
 				<input class="button" type="submit" id="deleteROI" name="deleteROI" onclick="deleteROI()" value="Delete ROI">
 			</td>
         </tr>
-		
-        <tr>       
+
+        <tr>
             <td class="multiplier">Multiplier: <output type="text" id="multiplier" name="multiplier"></output><br>
                 (only based on order)
             </td>
@@ -139,7 +139,7 @@
             </td>
             <td>
 				<input class="button" type="submit" id="movePrevious" onclick="movePrevious()" value="Move ROI Higher">
-			</td> 
+			</td>
             <td>
 				<input class="button" type="submit" id="moveNext" onclick="moveNext()" value="Move ROI Lower">
 			</td>
@@ -152,17 +152,17 @@
             <col span="1" style="width: 18%;">
             <col span="1" style="width: 64%;">
         </colgroup>
-		
+
         <tr>
-            <td>x: <input type="number" name="refx" id="refx" step=1 onchange="valuemanualchanged()" tabindex=2></td>	  
+            <td>x: <input type="number" name="refx" id="refx" step=1 onchange="valuemanualchanged()" tabindex=2></td>
             <td>Δx: <input type="number" name="refdx" id="refdx" step=1 onchange="valuemanualchangeddx()" tabindex=4></td>
         </tr>
-		
+
         <tr>
-            <td>y: <input type="number" name="refy" id="refy" step=1 onchange="valuemanualchanged()" tabindex=3></td>	
+            <td>y: <input type="number" name="refy" id="refy" step=1 onchange="valuemanualchanged()" tabindex=3></td>
             <td>Δy: <input type="number" name="refdy" id="refdy" step=1 onchange="valuemanualchanged()" tabindex=5></td>
         </tr>
-    </table>	
+    </table>
 </div>
 
 
@@ -182,14 +182,14 @@
             <col span="1" style="width: 26%;">
             <col span="1" style="width: 26%;">
         </colgroup>
-		
+
         <tr>
             <td colspan="3" style="vertical-align: bottom;"><b>Reference Image:</b></td>
             <td>
 				<input style="font-weight:bold;" class="button" type="submit" id="saveroi" name="saveroi" onclick="SaveToConfig()" value="Save Config" tabindex=11>
 			</td>
         </tr>
-		
+
         <tr>
             <td colspan="4"><canvas id="canvas" crossorigin></canvas></td>
         </tr>
@@ -229,19 +229,19 @@
 
         $("#div2").attr("disabled", "disabled").off('click');
         var x1=$("#div2").hasClass("disabledDiv");
-        
+
         if (isEnabled) {
             $("#div2").removeClass("disabledDiv");
         }
         else {
             $("#div2").addClass("disabledDiv");
         }
-		
+
         sah1(document.getElementById("div1"), !isEnabled);
 
         cofcat["Digits"]["enabled"] = isEnabled;
         document.getElementById("saveroi").disabled = false;
-                
+
         if (isEnabled) {
             UpdateROIs();
         }
@@ -251,7 +251,7 @@
         try {
             el.disabled = _target;
         } catch (E) {}
-	    
+
         if (el.childNodes && el.childNodes.length > 0) {
             for (var x = 0; x < el.childNodes.length; x++) {
                 sah1(el.childNodes[x], _target);
@@ -270,7 +270,7 @@
         }
 
         ROIInfo.splice(aktindex, 1);
-	    
+
         if (aktindex > ROIInfo.length - 1){
             aktindex = ROIInfo.length - 1;
         }
@@ -282,7 +282,7 @@
         var sel = document.getElementById("Numbers_value1");
         var _number= sel.options[sel.selectedIndex].text;
         sel = document.getElementById("index");
-	
+
         if (ROIInfo.length > 0) {
             _roialt = sel.options[sel.selectedIndex].text;
         }
@@ -291,7 +291,7 @@
         }
 
         var _roinew = prompt("Please enter a name for the new ROI", _roialt);
-	
+
         if (_roinew === null) {
             return; //break out of the function early because prompt was aborted
         }
@@ -325,7 +325,7 @@
         ROIInfo[aktindex] = ROIInfo[aktindex-1];
         ROIInfo[aktindex-1] = zw;
         aktindex--;
-        UpdateROIs(); 
+        UpdateROIs();
         valuemanualchanged();
     }
 
@@ -334,7 +334,7 @@
         ROIInfo[aktindex] = ROIInfo[aktindex+1];
         ROIInfo[aktindex+1] = zw;
         aktindex++;
-        UpdateROIs();   
+        UpdateROIs();
         valuemanualchanged();
     }
 
@@ -344,7 +344,7 @@
 
     function changelockSizes() {
         lockSizes = document.getElementById("lockSizes").checked;
-        UpdateROIs(); 
+        UpdateROIs();
         valuemanualchangedspace();
 
         if (!lockSizes) {
@@ -360,7 +360,7 @@
         else {
             document.getElementById("space").disabled = false;
         }
-        UpdateROIs(); 
+        UpdateROIs();
     }
 
     function ChangeSelection() {
@@ -398,12 +398,12 @@
         var sel = document.getElementById("Numbers_value1");
         var _number= sel.options[sel.selectedIndex].text;
         document.getElementById("decimalShift").value = 0;
-        
+
         for (var i = 0; i < NumberInfo.length; ++i) {
             if (NumberInfo[i]["name"] == _number) {
                 if (NumberInfo[i]["PostProcessing"]["DecimalShift"]["enabled"]) {
                     decimalShift = NumberInfo[i]["PostProcessing"]["DecimalShift"]["value1"];
-                    document.getElementById("decimalShift").value = decimalShift; 
+                    document.getElementById("decimalShift").value = decimalShift;
                 }
             }
         }
@@ -418,7 +418,7 @@
         if (fixedDecimals_decshift < 0) {
             fixedDecimals_decshift = -1*fixedDecimals_decshift;
         }
-    
+
         document.getElementById("multiplier").value="x" + Number(10 ** multiplier).toFixed(0);
         document.getElementById("multiplier_decshift").value="x" + Number(10 ** multiplier_decshift).toFixed(fixedDecimals_decshift);
     }
@@ -452,7 +452,7 @@
             document.getElementById("refdy").disabled = true;
             document.getElementById("lockSizes").disabled = true;
             document.getElementById("lockAspectRatio").disabled = true;
-            document.getElementById("showall").disabled = true;   
+            document.getElementById("showall").disabled = true;
             document.getElementById("lockSpaceEquidistant").disabled = true;
             document.getElementById("moveNext").disabled = true;
             document.getElementById("movePrevious").disabled = true;
@@ -471,14 +471,14 @@
             document.getElementById("refy").disabled = false;
             document.getElementById("refdy").disabled = false;
             document.getElementById("lockSizes").disabled = false;
-            document.getElementById("showall").disabled = false;    
+            document.getElementById("showall").disabled = false;
             document.getElementById("lockAspectRatio").disabled = false;
             document.getElementById("lockSpaceEquidistant").disabled = false;
             document.getElementById("saveroi").disabled = false;
         }
 
         var _index = document.getElementById("index");
-		
+
         while (_index.length){
             _index.remove(0);
         }
@@ -492,15 +492,15 @@
             option.text = ROIInfo[i]["name"];
             option.value = i;
             _index.add(option);
-		
+
             if (typeof _sel !== 'undefined') {
                 if (option.text == _sel) {
                     aktindex = i;
                 }
             }
         }
-	    
-        _index.selectedIndex = aktindex; 
+
+        _index.selectedIndex = aktindex;
 
         document.getElementById("movePrevious").disabled = false;
         if (aktindex == 0){
@@ -513,45 +513,45 @@
         }
 
         ShowMultiplier();
-    
+
         document.getElementById("lockAspectRatio").checked = lockAspectRatio;
         document.getElementById("lockSizes").checked = lockSizes;
         document.getElementById("lockSpaceEquidistant").checked = lockSpaceEquidistant;
         document.getElementById("space").value = space;
-	    
+
         if (!lockSpaceEquidistant) {
             document.getElementById("space").disabled = true;
         }
         else {
             document.getElementById("space").disabled = false;
         }
-       
+
         document.getElementById("refx").value = ROIInfo[aktindex]["x"];
-        document.getElementById("refy").value = ROIInfo[aktindex]["y"];  
-        document.getElementById("refdx").value = ROIInfo[aktindex]["dx"];  
-        document.getElementById("refdy").value = ROIInfo[aktindex]["dy"];  
+        document.getElementById("refy").value = ROIInfo[aktindex]["y"];
+        document.getElementById("refdx").value = ROIInfo[aktindex]["dx"];
+        document.getElementById("refdy").value = ROIInfo[aktindex]["dy"];
         rect.startX = ROIInfo[aktindex]["x"];
         rect.startY = ROIInfo[aktindex]["y"];
         rect.w = ROIInfo[aktindex]["dx"];
         rect.h = ROIInfo[aktindex]["dy"];
         draw();
     }
-    
+
     function loadCanvas(dataURL) {
         var canvas = document.getElementById('canvas');
         var context = canvas.getContext('2d');
-    
+
         imageObj.onload = function() {
             canvas.width = this.width;
             canvas.height = this.height;
             drawImage();
             draw();
         };
-    
+
         imageObj.src = dataURL;
     }
-    
-    function getCoords(elem) { 
+
+    function getCoords(elem) {
         // crossbrowser version
         var box = elem.getBoundingClientRect();
         var body = document.body;
@@ -574,25 +574,25 @@
             }
         }
     }
-    
+
     async function init() {
         openDescription();
         domainname = getDomainname();
-		
+
 		if (!await loadConfig(domainname)) {
 			firework.launch('Configuration could not be loaded! Please reload the page!', 'danger', 30000);
 			return;
 		}
-		
+
         ParseConfig();
-        param = getConfigParameters(); 
+        param = getConfigParameters();
         cofcat = getConfigCategory();
-		
+
         canvas.addEventListener('mousedown', mouseDown, false);
         canvas.addEventListener('mouseup', mouseUp, false);
         canvas.addEventListener('mousemove', mouseMove, false);
-        loadCanvas(domainname + "/fileserver/config/reference.jpg");		
-		
+        loadCanvas(domainname + "/fileserver/config/reference.jpg");
+
         UpdateNUMBERS();
 
         /* Check if the ROIs are equidistant. Only if not, untick the checkbox */
@@ -615,15 +615,15 @@
                 }
             }
         }
-	    
+
         /* Check if the ROIs have same y, dy and dx. If so, tick the sync checkbox */
         var all_y_dx_dy_Identical = true;
-	    
+
         if (ROIInfo.length > 1) {
             for (var i = 1; i < (ROIInfo.length); ++i) { // 2nd .. last ROI
                 if (parseInt(ROIInfo[i].y) != parseInt(ROIInfo[0].y) ||
                     parseInt(ROIInfo[i].dx) != parseInt(ROIInfo[0].dx) ||
-                    parseInt(ROIInfo[i].dy) != parseInt(ROIInfo[0].dy)) { 
+                    parseInt(ROIInfo[i].dy) != parseInt(ROIInfo[0].dy)) {
                     all_y_dx_dy_Identical = false;
                     break;
                 }
@@ -658,14 +658,14 @@
         context.save();
         context.drawImage(imageObj, 0, 0);
         // context.restore();
-    }  
+    }
 
     function UpdateNUMBERS(_sel) {
         zw = getNUMBERInfo();
         index = 0;
 
         var _index = document.getElementById("Numbers_value1");
-	    
+
         while (_index.length){
             _index.remove(0);
         }
@@ -674,7 +674,7 @@
             var option = document.createElement("option");
             option.text = zw[i]["name"];
             option.value = i;
-            _index.add(option); 
+            _index.add(option);
 
             if (typeof _sel !== 'undefined') {
                 if (zw[i]["name"] == _sel) {
@@ -682,7 +682,7 @@
                 }
             }
         }
-	    
+
         _index.selectedIndex = index;
         UpdateROIs();
     }
@@ -691,7 +691,7 @@
         var sel = document.getElementById("Numbers_value1");
         var _delete= sel.options[sel.selectedIndex].text;
         var _numbernew = prompt("Please enter a new name for the selected number sequence", _delete);
-	    
+
         if (_numbernew === null) {
             return; //break out of the function early because prompt was aborted
         }
@@ -712,7 +712,7 @@
         }
 
         erg = CreateNUMBER(_numbernew);
-		
+
         if (erg != "") {
             firework.launch(erg, 'danger', 30000);
         }
@@ -732,7 +732,7 @@
                 firework.launch(erg, 'danger', 30000);
             }
             UpdateNUMBERS();
-        }	    
+        }
     }
 
     function drawTextBG(context, txt, x, y, padding) {
@@ -797,7 +797,7 @@
                         context.beginPath();
                         context.moveTo(x0, y0+dy/2);
                         context.lineTo(x0+dx, y0+dy/2);
-                        context.stroke();   
+                        context.stroke();
                         context.strokeRect(x0+dx*0.2, y0+dy*0.2, dx*0.6, dy*0.6);
                     }
                 }
@@ -819,12 +819,12 @@
             context.beginPath();
             context.moveTo(x0, y0+dy/2);
             context.lineTo(x0+dx, y0+dy/2);
-            context.stroke();   
+            context.stroke();
 
-            ROIInfo[aktindex]["x"] = rect.startX;       
-            ROIInfo[aktindex]["y"] = rect.startY;       
-            ROIInfo[aktindex]["dx"] = rect.w;       
-            ROIInfo[aktindex]["dy"] = rect.h;       
+            ROIInfo[aktindex]["x"] = rect.startX;
+            ROIInfo[aktindex]["y"] = rect.startY;
+            ROIInfo[aktindex]["dx"] = rect.w;
+            ROIInfo[aktindex]["dy"] = rect.h;
 
         }
     }
@@ -834,32 +834,32 @@
         rect.startX = e.pageX - zw.left;
         rect.startY = e.pageY - zw.top;
         document.getElementById("refx").value =  rect.startX;
-        document.getElementById("refy").value =  rect.startY;    
+        document.getElementById("refy").value =  rect.startY;
         drag = true;
     }
 
     function mouseUp() {
         drag = false;
-		
+
         if (rect.w < 0) {
             rect.w = -rect.w
             rect.startX-=rect.w
         }
-		
+
         if (rect.h < 0) {
             rect.h = -rect.h
             rect.startY-=rect.h
         }
-		
+
         document.getElementById("refdx").value = rect.w;
         document.getElementById("refdy").value = rect.h;
         document.getElementById("refx").value = rect.startX;
-        document.getElementById("refy").value = rect.startY;    
+        document.getElementById("refy").value = rect.startY;
     }
 
     function mouseMove(e) {
         if (drag) {
-            zw = getCoords(this)        
+            zw = getCoords(this)
 
             if (ROIInfo.length == 0) {
                 return;
@@ -867,7 +867,7 @@
 
             if (lockAspectRatio) {
                 rect.h = (e.pageY - zw.top) - rect.startY;
-                rect.w = Math.round(rect.h * ROIInfo[aktindex]["ar"]);            
+                rect.w = Math.round(rect.h * ROIInfo[aktindex]["ar"]);
             }
             else {
                 rect.w = (e.pageX - zw.left) - rect.startX;
@@ -875,27 +875,27 @@
             }
             document.getElementById("refdx").value = rect.w;
             document.getElementById("refdy").value = rect.h;
-			
+
             draw();
         }
         else {
             draw();
-			
+
             var canvas = document.getElementById('canvas');
             var context = canvas.getContext('2d');
 
             zw = getCoords(this);
             x = e.pageX - zw.left;
             y = e.pageY - zw.top;
-            
+
             context.lineWidth = 2;
             context.strokeStyle = "#00FF00";
-            context.beginPath(); 
+            context.beginPath();
             context.moveTo(0,y);
             context.lineTo(canvas.width, y);
             context.moveTo(x, 0);
             context.lineTo(x, canvas.height);
-            context.stroke();            
+            context.stroke();
         }
     }
 
@@ -914,13 +914,13 @@
             }
 
             rect.startX = document.getElementById("refx").value;
-            rect.startY = document.getElementById("refy").value; 
+            rect.startY = document.getElementById("refy").value;
 
             if (lockSpaceEquidistant) {
                 makeX_SpaceEquidistant();
             }
-			
-            draw();      
+
+            draw();
         }
         document.getElementById("saveroi").disabled = false;
     }
@@ -940,13 +940,13 @@
             }
 
             rect.startX = document.getElementById("refx").value;
-            rect.startY = document.getElementById("refy").value; 
+            rect.startY = document.getElementById("refy").value;
 
             if (lockSpaceEquidistant) {
                 makeX_SpaceEquidistant();
             }
 
-            draw();            
+            draw();
         }
         document.getElementById("saveroi").disabled = false;
     }
@@ -955,7 +955,7 @@
         if (!drag) {
            space = document.getElementById("space").value;
            valuemanualchanged();
-           draw(); 
+           draw();
         }
     }
 
@@ -991,13 +991,13 @@
         _roialt= sel.options[sel.selectedIndex].text;
 
         var _roinew = prompt("Please enter a new name for the selected ROI", _roialt);
-		
+
         if (_roinew === null) {
             return; //break out of the function early because prompt was aborted
         }
 
         erg = RenameROI(_number, "digit", _roialt, _roinew);
-		
+
         if (erg != "") {
             firework.launch(erg, 'danger', 30000);
         }
@@ -1009,7 +1009,7 @@
     function numberChanged() {
         aktindex = 0;
         UpdateROIs();
-    }    
+    }
 
     init();
 

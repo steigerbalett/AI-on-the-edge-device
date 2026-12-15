@@ -14,7 +14,7 @@
 	.button {
 		padding: 5px 10px;
 		width: 220px;
-		font-size: 16px;	
+		font-size: 16px;
 	}
 
 	textarea {
@@ -42,7 +42,7 @@
 </head>
 
 <body style="font-family: arial; padding: 0px 10px;">
- 
+
 	<table style="width:660px">
 		<h2>Configuration - "Config.ini" Editor</h2>
 		<td>
@@ -59,7 +59,7 @@
 
 	<script type="text/javascript">
 		var canvas = document.getElementById('canvas'),
-			domainname = getDomainname(); 
+			domainname = getDomainname();
 
 
 	async function LoadConfigNeu() {
@@ -143,10 +143,10 @@
 		window.location.assign(stringota);
 		window.location.replace(stringota);
 	}
-	
+
 	LoadConfigNeu().catch(function (error) { console.error('Could not load configuration editor:', error); });
-	
+
 	</script>
- 
+
 </body>
 </html>

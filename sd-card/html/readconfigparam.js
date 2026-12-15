@@ -68,10 +68,10 @@ function ParseConfig() {
     NUMBERS = new Array(0);
     REFERENCES = new Array(0);
     param = new Object();
-    category = new Object(); 
+    category = new Object();
 
     var catname = "TakeImage";
-    category[catname] = new Object(); 
+    category[catname] = new Object();
     category[catname]["enabled"] = false;
     category[catname]["found"] = false;
     param[catname] = new Object();
@@ -84,7 +84,7 @@ function ParseConfig() {
     ParamAddValue(param, catname, "CamContrast", 1, false, "0");   		//-2 - 2
     ParamAddValue(param, catname, "CamSaturation", 1, false, "0"); 		//-2 - 2
     ParamAddValue(param, catname, "CamSharpness", 1, false, "0");  		//-2 - 2
-    ParamAddValue(param, catname, "CamAutoSharpness", 1, false, "false");  	// (1 or 0)	
+    ParamAddValue(param, catname, "CamAutoSharpness", 1, false, "false");  	// (1 or 0)
     ParamAddValue(param, catname, "CamSpecialEffect", 1, false, "no_effect"); 	// 0 - 6
     ParamAddValue(param, catname, "CamWbMode", 1, false, "auto");        	// 0 to 4 - if awb_gain enabled (0 - Auto, 1 - Sunny, 2 - Cloudy, 3 - Office, 4 - Home)
     ParamAddValue(param, catname, "CamAwb", 1, false, "true");           	// white balance enable (0 or 1)
@@ -248,7 +248,7 @@ function ParseConfig() {
     category[catname]["found"] = false;
     param[catname] = new Object();
     //ParamAddValue(param, catname, "AutoStart");
-    ParamAddValue(param, catname, "Interval");     
+    ParamAddValue(param, catname, "Interval");
     ParamAddValue(param, catname, "FastMode", 1, false, "false");
     ParamAddValue(param, catname, "Continuous", 1, false, "false");
 
@@ -258,7 +258,7 @@ function ParseConfig() {
     category[catname]["found"] = false;
     param[catname] = new Object();
     ParamAddValue(param, catname, "DataLogActive");
-    ParamAddValue(param, catname, "DataFilesRetention");     
+    ParamAddValue(param, catname, "DataFilesRetention");
 
     var catname = "Debug";
     category[catname] = new Object();
@@ -273,32 +273,32 @@ function ParseConfig() {
     category[catname]["enabled"] = false;
     category[catname]["found"] = false;
     param[catname] = new Object();
-    ParamAddValue(param, catname, "Tooltip", 1, false, "true");	
+    ParamAddValue(param, catname, "Tooltip", 1, false, "true");
     ParamAddValue(param, catname, "TimeZone");
-    ParamAddValue(param, catname, "TimeServer");         
-    ParamAddValue(param, catname, "Hostname");   
-    ParamAddValue(param, catname, "RSSIThreshold");   
+    ParamAddValue(param, catname, "TimeServer");
+    ParamAddValue(param, catname, "Hostname");
+    ParamAddValue(param, catname, "RSSIThreshold");
     ParamAddValue(param, catname, "CPUFrequency");
-    ParamAddValue(param, catname, "SetupMode"); 
-     
+    ParamAddValue(param, catname, "SetupMode");
+
     while (aktline < config_split.length){
         for (var cat in category) {
             zw = cat.toUpperCase();
             zw1 = "[" + zw + "]";
             zw2 = ";[" + zw + "]";
-            
+
             if ((config_split[aktline].trim().toUpperCase() == zw1) || (config_split[aktline].trim().toUpperCase() == zw2)) {
                 if (config_split[aktline].trim().toUpperCase() == zw1) {
                     category[cat]["enabled"] = true;
                 }
-                
+
                 category[cat]["found"] = true;
                 category[cat]["line"] = aktline;
                 aktline = ParseConfigParamAll(aktline, cat);
                 continue;
             }
         }
-        
+
         aktline++;
     }
 
@@ -310,7 +310,7 @@ function ParseConfig() {
         param["DataLogging"]["DataLogActive"]["found"] = true;
         param["DataLogging"]["DataLogActive"]["enabled"] = true;
         param["DataLogging"]["DataLogActive"]["value1"] = "true";
-          
+
         param["DataLogging"]["DataFilesRetention"]["found"] = true;
         param["DataLogging"]["DataFilesRetention"]["enabled"] = true;
         param["DataLogging"]["DataFilesRetention"]["value1"] = "3";
@@ -444,15 +444,15 @@ function ParseConfigParamAll(_aktline, _catname) {
         let [isCom, input] = isCommented(_input);
         var linesplit = ZerlegeZeile(input);
         ParamExtractValueAll(param, linesplit, _catname, _aktline, isCom);
-        
+
         if (!isCom && (linesplit.length >= 5) && (_catname == 'Digits')) {
             ExtractROIs(input, "digit");
         }
-        
+
         if (!isCom && (linesplit.length >= 5) && (_catname == 'Analog')) {
             ExtractROIs(input, "analog");
         }
-        
+
         if (!isCom && (linesplit.length == 3) && (_catname == 'Alignment')) {
             _newref = new Object();
             _newref["name"] = linesplit[0];
@@ -463,8 +463,8 @@ function ParseConfigParamAll(_aktline, _catname) {
 
         ++_aktline;
     }
-	
-    return _aktline; 
+
+    return _aktline;
 }
 
 function ParamExtractValue(_param, _linesplit, _catname, _paramname, _aktline, _iscom, _anzvalue = 1) {
@@ -473,7 +473,7 @@ function ParamExtractValue(_param, _linesplit, _catname, _paramname, _aktline, _
         _param[_catname][_paramname]["enabled"] = !_iscom;
         _param[_catname][_paramname]["line"] = _aktline;
         _param[_catname][_paramname]["anzpara"] = _anzvalue;
-        
+
         for (var j = 1; j <= _anzvalue; ++j) {
             _param[_catname][_paramname]["value"+j] = _linesplit[j];
         }
@@ -485,12 +485,12 @@ function ParamExtractValueAll(_param, _linesplit, _catname, _aktline, _iscom) {
         _AktROI = "default";
         _AktPara = _linesplit[0];
         _pospunkt = _AktPara.indexOf (".");
-        
+
         if (_pospunkt > -1) {
             _AktROI = _AktPara.substring(0, _pospunkt);
             _AktPara = _AktPara.substring(_pospunkt+1);
         }
-        
+
         if (_AktPara.toUpperCase() == paramname.toUpperCase()) {
             var definition = _param[_catname][paramname];
             while (_linesplit.length <= definition["anzParam"]) {
@@ -511,24 +511,24 @@ function ParamExtractValueAll(_param, _linesplit, _catname, _aktline, _iscom) {
             _param[_catname][paramname]["found"] = true;
             _param[_catname][paramname]["enabled"] = !_iscom;
             _param[_catname][paramname]["line"] = _aktline;
-            
+
             if (_param[_catname][paramname]["Numbers"] == true) {        // möglicher Multiusage
                 abc = getNUMBERS(_linesplit[0]);
                 abc[_catname][paramname] = new Object;
                 abc[_catname][paramname]["found"] = true;
                 abc[_catname][paramname]["enabled"] = !_iscom;
-     
+
                 for (var j = 1; j <= _param[_catname][paramname]["anzParam"]; ++j) {
                     abc[_catname][paramname]["value"+j] = _linesplit[j];
                 }
-				
+
                 if (abc["name"] == "default") {
                     for (_num in NUMBERS) {        // wert mit Default belegen
                         if (NUMBERS[_num][_catname][paramname]["found"] == false) {
                             NUMBERS[_num][_catname][paramname]["found"] = true;
                             NUMBERS[_num][_catname][paramname]["enabled"] = !_iscom;
                             NUMBERS[_num][_catname][paramname]["line"] = _aktline;
-                                
+
                             for (var j = 1; j <= _param[_catname][paramname]["anzParam"]; ++j) {
                                 NUMBERS[_num][_catname][paramname]["value"+j] = _linesplit[j];
                             }
@@ -540,7 +540,7 @@ function ParamExtractValueAll(_param, _linesplit, _catname, _aktline, _iscom) {
                 _param[_catname][paramname]["found"] = true;
                 _param[_catname][paramname]["enabled"] = !_iscom;
                 _param[_catname][paramname]["line"] = _aktline;
-                    
+
                 for (var j = 1; j <= _param[_catname][paramname]["anzParam"]; ++j) {
                     _param[_catname][paramname]["value"+j] = _linesplit[j];
                 }
@@ -565,11 +565,11 @@ function WriteConfigININew() {
 
     for (var cat in param) {
         text = "[" + cat + "]";
-		  
+
         if (!category[cat]["enabled"]) {
             text = ";" + text;
         }
-        
+
         config_split.push(text);
 
         for (var name in param[cat]) {
@@ -584,38 +584,38 @@ function WriteConfigININew() {
                 for (_num in NUMBERS) {
                     text = NUMBERS[_num]["name"] + "." + name;
 
-                    var text = text + " =" 
-                         
+                    var text = text + " ="
+
                     for (var j = 1; j <= param[cat][name]["anzParam"]; ++j) {
                         if (!(typeof NUMBERS[_num][cat][name]["value"+j] == 'undefined')) {
                             text = text + " " + NUMBERS[_num][cat][name]["value"+j];
                         }
                     }
-						 
+
                     if (!NUMBERS[_num][cat][name]["enabled"]) {
                         text = ";" + text;
                     }
-						 
+
                     config_split.push(text);
                 }
             }
             else {
-                var text = name + " =" 
-                    
+                var text = name + " ="
+
                 for (var j = 1; j <= param[cat][name]["anzParam"]; ++j) {
                     if (!(typeof param[cat][name]["value"+j] == 'undefined')) {
                         text = text + " " + param[cat][name]["value"+j];
                     }
                 }
-					
+
                 if (!param[cat][name]["enabled"]) {
                     text = ";" + text;
                 }
-					
+
                 config_split.push(text);
             }
         }
-		  
+
         if (cat == "Digits") {
             for (var _roi in NUMBERS) {
                 if (NUMBERS[_roi]["digit"].length > 0) {
@@ -631,7 +631,7 @@ function WriteConfigININew() {
                 }
             }
         }
-		  
+
         if (cat == "Analog") {
             for (var _roi in NUMBERS) {
                 if (NUMBERS[_roi]["analog"].length > 0) {
@@ -650,7 +650,7 @@ function WriteConfigININew() {
                 }
             }
         }
-		  
+
         if (cat == "Alignment") {
             for (var _roi in REFERENCES) {
                 text = REFERENCES[_roi]["name"];
@@ -666,14 +666,14 @@ function WriteConfigININew() {
 
 function isCommented(input) {
     let isComment = false;
-		  
+
     if (input.charAt(0) == ';') {
         isComment = true;
         input = input.substr(1, input.length-1);
     }
-		  
+
     return [isComment, input];
-}    
+}
 
 function getConfigCategory() {
     return category;
@@ -689,7 +689,7 @@ function ExtractROIs(_aktline, _type){
     abc["dy"] = linesplit[4];
     abc["ar"] = parseFloat(linesplit[3]) / parseFloat(linesplit[4]);
     abc["CCW"] = "false";
-    
+
     if (linesplit.length >= 6) {
         abc["CCW"] = linesplit[5];
 	}
@@ -702,7 +702,7 @@ function ExtractROIs(_aktline, _type){
 
 function getNUMBERS(_name, _type, _create = true) {
     _pospunkt = _name.indexOf (".");
-    
+
     if (_pospunkt > -1) {
         _digit = _name.substring(0, _pospunkt);
         _roi = _name.substring(_pospunkt+1);
@@ -736,7 +736,7 @@ function getNUMBERS(_name, _type, _create = true) {
                     if (typeof  _ret[_cat] == 'undefined') {
                         _ret[_cat] = new Object();
                     }
-					
+
                     _ret[_cat][_param] = new Object();
                     _ret[_cat][_param]["found"] = false;
                     _ret[_cat][_param]["enabled"] = false;
@@ -749,7 +749,7 @@ function getNUMBERS(_name, _type, _create = true) {
                         if (defaultValue !== null) {
                             _ret[_cat][_param]["value" + defaultIndex] = defaultValue;
                         }
-                    } 
+                    }
                 }
             }
         }
@@ -825,12 +825,12 @@ function RenameNUMBER(_alt, _neu){
 
     index = -1;
     found = false;
-    
+
 	for (i = 0; i < NUMBERS.length; ++i) {
         if (NUMBERS[i]["name"] == _alt) {
             index = i;
         }
-		
+
         if (NUMBERS[i]["name"] == _neu) {
             found = true;
         }
@@ -841,13 +841,13 @@ function RenameNUMBER(_alt, _neu){
     }
 
     NUMBERS[index]["name"] = _neu;
-     
+
     return "";
 }
 
 function CreateNUMBER(_numbernew){
     found = false;
-    
+
     for (i = 0; i < NUMBERS.length; ++i) {
         if (NUMBERS[i]["name"] == _numbernew) {
             found = true;
@@ -869,9 +869,9 @@ function CreateNUMBER(_numbernew){
                 if (typeof (_ret[_cat]) === "undefined") {
                     _ret[_cat] = new Object();
                 }
-					
+
                 _ret[_cat][_param] = new Object();
-					
+
                 if (param[_cat][_param]["defaultValue"] === "") {
                     _ret[_cat][_param]["found"] = false;
                     _ret[_cat][_param]["enabled"] = false;
@@ -882,19 +882,19 @@ function CreateNUMBER(_numbernew){
                     _ret[_cat][_param]["value1"] = param[_cat][_param]["defaultValue"];
 
                 }
-					
-                _ret[_cat][_param]["anzParam"] = param[_cat][_param]["anzParam"]; 
+
+                _ret[_cat][_param]["anzParam"] = param[_cat][_param]["anzParam"];
             }
         }
     }
 
-    NUMBERS.push(_ret);               
+    NUMBERS.push(_ret);
     return "";
 }
 
 function getROIInfo(_typeROI, _number){
     index = -1;
-    
+
     for (var i = 0; i < NUMBERS.length; ++i) {
         if (NUMBERS[i]["name"] == _number) {
             index = i;
@@ -917,7 +917,7 @@ function RenameROI(_number, _type, _alt, _neu){
     index = -1;
     found = false;
     _indexnumber = -1;
-    
+
     for (j = 0; j < NUMBERS.length; ++j) {
         if (NUMBERS[j]["name"] == _number) {
             _indexnumber = j;
@@ -932,7 +932,7 @@ function RenameROI(_number, _type, _alt, _neu){
         if (NUMBERS[_indexnumber][_type][i]["name"] == _alt) {
             index = i;
         }
-		
+
         if (NUMBERS[_indexnumber][_type][i]["name"] == _neu) {
             found = true;
         }
@@ -943,7 +943,7 @@ function RenameROI(_number, _type, _alt, _neu){
     }
 
     NUMBERS[_indexnumber][_type][index]["name"] = _neu;
-     
+
     return "";
 }
 
@@ -951,9 +951,9 @@ function DeleteNUMBER(_delete) {
     if (NUMBERS.length == 1) {
         return "One number sequence is mandatory. Therefore this cannot be deleted"
     }
-	
+
     index = -1;
-    
+
     for (i = 0; i < NUMBERS.length; ++i) {
         if (NUMBERS[i]["name"] == _delete) {
             index = i;
@@ -969,7 +969,7 @@ function DeleteNUMBER(_delete) {
 
 function CreateROI(_number, _type, _pos, _roinew, _x, _y, _dx, _dy, _CCW){
     _indexnumber = -1;
-    
+
     for (j = 0; j < NUMBERS.length; ++j) {
         if (NUMBERS[j]["name"] == _number) {
             _indexnumber = j;
@@ -981,7 +981,7 @@ function CreateROI(_number, _type, _pos, _roinew, _x, _y, _dx, _dy, _CCW){
     }
 
     found = false;
-    
+
     for (i = 0; i < NUMBERS[_indexnumber][_type].length; ++i) {
         if (NUMBERS[_indexnumber][_type][i]["name"] == _roinew) {
             found = true;

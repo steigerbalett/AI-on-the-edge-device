@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en"> 
+<html lang="en" xml:lang="en">
     <head>
         <title>Log Viewer</title>
         <meta charset="UTF-8">
-        
+
         <style>
             html,
             body {
@@ -40,7 +40,7 @@
                 font-size: 16px;
             }
         </style>
-        <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script> 
+        <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
     </head>
     <body>
         <div class="box">
@@ -56,22 +56,22 @@
                 <button class="button" onClick="window.location.href = getDomainname() + '/fileserver/log/message/'">Show Older Log Files</button>
             </div>
           </div>
-    
 
-    <script>  
+
+    <script>
             function reload() {
               //  document.getElementById('log').innerHTML += "<br><b>Reloading...<b><br><br>";
                 document.getElementById('log').innerHTML += "<b>Reloading...</b>";
                 window.scrollBy(0,document.body.scrollHeight);
                 funcRequest(getDomainname() + '/log');
-            } 
-    
-    
+            }
+
+
             function processLogLine(line, index, arr) {
                 /* Make sure the whitespaces in the uptime field get persevered */
                 uptimePart = line.slice(0, line.indexOf("]")).replace(/ /g, "&nbsp;");
                 line = uptimePart + line.slice(line.indexOf("]"))
-    
+
                 if (line.includes("&lt;WRN&gt;")) {
                     arr[index] = "<span style=\"color:#e83c00\">" + line + "</span>";
                 }
@@ -84,17 +84,17 @@
                 else {
                     arr[index] = line;
                 }
-    
+
                 arr[index] += "<br>";
             }
-    
+
             async function funcRequest(url){
                 await fetch(url)
                 .then((res) => {
                     if (!res.ok) {
                         document.getElementById("log").innerHTML = "HTTP error " + res.status;
                     }
-    
+
                     return res.text();
                 })
                 .then((log) => {
@@ -102,19 +102,19 @@
                     log = log.replace(/>/g, "&gt;");
                     logArr = log.split("\n");
                     logArr.forEach(processLogLine);
-    
+
                     document.getElementById('log').innerHTML = "<br>" + logArr.join("\n") + "&nbsp;";
-    
+
                     window.scrollBy(0,document.body.scrollHeight);
-    
+
                 })
                 .catch((err) => {
                     document.getElementById("log").innerHTML = err;
                 });
             }
-    
+
             funcRequest(getDomainname() + '/log');
-    
+
         </script>
 </body>
 </html>

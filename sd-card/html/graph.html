@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en"> 
+<html lang="en" xml:lang="en">
 <head>
     <title>Data Graph</title>
     <meta charset="UTF-8">
     <script type="text/javascript" src='plotly-basic.min.js?v=$COMMIT_HASH'></script>
 
-    <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script> 
+    <script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
     <script type="text/javascript" src="readconfigparam.js?v=$COMMIT_HASH"></script>
-    
+
     <style>
         h1 {font-size: 2em;}
         h2 {font-size: 1.5em; margin-block-start: 0.0em; margin-block-end: 0.2em;}
@@ -22,7 +22,7 @@
             padding: 3px 5px;
             display: inline-block;
             border: 1px solid #ccc;
-            font-size: 16px; 
+            font-size: 16px;
             margin-right: 10px;
             min-width: 100px;
             vertical-align: middle;
@@ -105,7 +105,7 @@
                 if (firstNonNaNIndex === -1) {
                     console.log("No valid value data available for number sequence '" + numbername + "'.");
                 }
-                else if (firstNonNaNIndex > 0) { // Replace all leading NaN with the first valid value 
+                else if (firstNonNaNIndex > 0) { // Replace all leading NaN with the first valid value
                     console.log("The first leading values have all just NaN, replacing them with the value of",
                             traceValue.y[firstNonNaNIndex], "at", traceValue.x[firstNonNaNIndex], "(Index:", firstNonNaNIndex, ")");
                     for(var i = 0; i < firstNonNaNIndex; i++) {
@@ -176,7 +176,7 @@
     }
     </script>
     <link href="firework.css?v=$COMMIT_HASH" rel="stylesheet">
-    <script type="text/javascript" src="jquery.min.js?v=$COMMIT_HASH"></script>  
+    <script type="text/javascript" src="jquery.min.js?v=$COMMIT_HASH"></script>
     <script type="text/javascript" src="firework.js?v=$COMMIT_HASH"></script>
 </head>
 
@@ -204,7 +204,7 @@
         for (var i = list_data.length - 1; i >= 0; --i)
         {
             var optionDig = document.createElement("option");
-            
+
             var text = list_data[i];
             optionDig.text = text;
             optionDig.value = list_data[i];
@@ -223,7 +223,7 @@
         for (var i = 0; i < list_data.length; ++i)
         {
             var optionDig = document.createElement("option");
-            
+
             var text = list_data[i];
             optionDig.text = text;
             optionDig.value = list_data[i];

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en"> 
+<html lang="en" xml:lang="en">
 <head>
     <title>Data Export (CSV)</title>
     <meta charset="UTF-8"/>
@@ -15,7 +15,7 @@
             padding: 10px 5px;
             display: inline-block;
             border: 1px solid #ccc;
-            font-size: 16px; 
+            font-size: 16px;
         }
 
         .button {
@@ -39,9 +39,9 @@
 <script type="text/javascript" src="FileSaver.min.js?v=$COMMIT_HASH"></script>
 
 <script type="text/javascript">
-function startExportData() {  
+function startExportData() {
     document.getElementById("progress").innerHTML = "Creating Export Data...<br>\n";
-    
+
     // Get hostname
     try {
         var xhttp = new XMLHttpRequest();
@@ -53,10 +53,10 @@ function startExportData() {
         setStatus("<span style=\"color: red\">Failed to fetch hostname: " + err.message + "!</span>");
         return;
     }
-    
+
     // get date/time
     var dateTime = new Date().toJSON().slice(0,10) + "_" + new Date().toJSON().slice(11,19).replaceAll(":", "-");
-    
+
     zipFilename = hostname + "_" + dateTime + "_csv" + ".zip";
     console.log(zipFilename);
 
@@ -66,7 +66,7 @@ function startExportData() {
         var xhttp = new XMLHttpRequest();
         xhttp.open("GET", getDomainname() + "/fileserver/log/data/", false);
         xhttp.send();
-        
+
         var parser = new DOMParser();
         var content = parser.parseFromString(xhttp.responseText, 'text/html');
     }
@@ -74,16 +74,16 @@ function startExportData() {
         setStatus("Failed to fetch files list: " + err.message);
         return;
     }
-    
+
     const list = content.querySelectorAll("a");
-    
+
     var urls = [];
-    
+
     for (a of list) {
         url = a.getAttribute("href");
         urls.push(getDomainname() + url);
     }
-    
+
     // Pack as zip and download
     try {
         startExportZip(urls, zipFilename);
@@ -171,7 +171,7 @@ function generateZipFile(urls, filesData, zipFilename) {
 
     var zip = new JSZip();
 
-    for (var i = 0; i < urls.length; i++) {        
+    for (var i = 0; i < urls.length; i++) {
         zip.file(getFilenameFromUrl(urls[i]), filesData[i]);
     }
 
