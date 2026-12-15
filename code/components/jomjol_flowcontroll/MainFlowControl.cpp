@@ -514,6 +514,23 @@ esp_err_t handler_json(httpd_req_t *req)
     return ESP_OK;
 }
 
+/* Meter drawing of the Overview page: position and last result of every ROI (a few hundred bytes
+ * instead of the alg_roi.jpg picture, also available in fast mode) */
+esp_err_t handler_roi_json(httpd_req_t *req)
+{
+    if (!(bTaskAutoFlowCreated && bFlowInitialized))
+    {
+        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Flow not (yet) started: /roi.json not yet available!");
+        return ESP_ERR_NOT_FOUND;
+    }
+
+    std::string zw = flowctrl.getROIJson();
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, zw.c_str(), zw.length());
+}
+
 /**
  * Generates a http response containing the OpenMetrics (https://openmetrics.io/) text wire format 
  * according to https://github.com/OpenObservability/OpenMetrics/blob/main/specification/OpenMetrics.md#text-format.
@@ -2065,6 +2082,11 @@ void register_server_main_flow_task_uri(httpd_handle_t server)
 
     camuri.uri = "/json";
     camuri.handler = APPLY_BASIC_AUTH_FILTER(handler_json);
+    camuri.user_ctx = NULL;
+    httpd_register_uri_handler(server, &camuri);
+
+    camuri.uri = "/roi.json";
+    camuri.handler = APPLY_BASIC_AUTH_FILTER(handler_roi_json);
     camuri.user_ctx = NULL;
     httpd_register_uri_handler(server, &camuri);
 

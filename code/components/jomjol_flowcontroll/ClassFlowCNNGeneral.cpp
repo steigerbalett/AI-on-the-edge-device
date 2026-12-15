@@ -1251,6 +1251,49 @@ void ClassFlowCNNGeneral::UpdateNameNumbers(std::vector<std::string> *_name_numb
     }
 }
 
+/* One JSON object per ROI: number, name, type, position/size in the aligned image and the last result
+ * ("value": null if the ROI could not be read). Analog pointers: 0.0 .. 9.9, digits: 0 .. 9 (class11)
+ * or 0.0 .. 9.9 (dig-class100 / dig-cont, the fraction shows how far the wheel has turned). */
+string ClassFlowCNNGeneral::getROIJson()
+{
+    string out = "";
+    bool analog = (CNNType == Analogue || CNNType == Analogue100);
+
+    for (int n = 0; n < GENERAL.size(); ++n) {
+        if (GENERAL[n] == NULL) {
+            continue;
+        }
+
+        for (int i = 0; i < GENERAL[n]->ROI.size(); ++i) {
+            roi *r = GENERAL[n]->ROI[i];
+            string value = "null";
+
+            if (CNNType == Digit) {
+                if ((r->result_klasse >= 0) && (r->result_klasse < 10)) {
+                    value = std::to_string(r->result_klasse);
+                }
+            }
+            else if ((r->result_float >= 0) && (r->result_float < 10.05)) {
+                value = RundeOutput(r->result_float, 1);
+            }
+
+            if (out.length() > 0) {
+                out += ",";
+            }
+
+            out += "{\"number\":\"" + GENERAL[n]->name + "\",\"name\":\"" + r->name + "\"" +
+                   ",\"type\":\"" + (analog ? "analog" : "digit") + "\"" +
+                   ",\"x\":" + std::to_string(r->posx) + ",\"y\":" + std::to_string(r->posy) +
+                   ",\"dx\":" + std::to_string(r->deltax) + ",\"dy\":" + std::to_string(r->deltay) +
+                   ",\"value\":" + value +
+                   ",\"hidden\":" + (r->hidden ? "true" : "false") +
+                   ",\"reused\":" + (r->reuse ? "true" : "false") + "}";
+        }
+    }
+
+    return out;
+}
+
 string ClassFlowCNNGeneral::getReadoutRawString(int _analog) 
 {
     string rt = "";

@@ -1152,6 +1152,59 @@ string ClassFlowControll::getJSON()
     return "";
 }
 
+static string jsonEscape(const string &in)
+{
+    string out;
+    for (char c : in) {
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += c;
+        }
+        else if ((unsigned char)c < 0x20) {
+            out += ' ';
+        }
+        else {
+            out += c;
+        }
+    }
+    return out;
+}
+
+/**
+ * Position and last result of every digit and analog ROI plus the values of the numbers,
+ * used by the meter drawing (SVG) of the Overview page: {"numbers":[...],"rois":[...]}
+ **/
+string ClassFlowControll::getROIJson()
+{
+    string numbers = "";
+    string rois = "";
+
+    if (flowpostprocessing) {
+        std::vector<NumberPost*> *list = flowpostprocessing->GetNumbers();
+        for (int i = 0; i < (*list).size(); ++i) {
+            if (numbers.length() > 0) {
+                numbers += ",";
+            }
+            numbers += "{\"name\":\"" + jsonEscape((*list)[i]->name) + "\",\"value\":\"" + jsonEscape((*list)[i]->ReturnValue) +
+                       "\",\"raw\":\"" + jsonEscape((*list)[i]->ReturnRawValue) + "\",\"error\":\"" + jsonEscape((*list)[i]->ErrorMessageText) + "\"}";
+        }
+    }
+
+    if (flowdigit) {
+        rois = flowdigit->getROIJson();
+    }
+
+    if (flowanalog) {
+        string analog = flowanalog->getROIJson();
+        if ((rois.length() > 0) && (analog.length() > 0)) {
+            rois += ",";
+        }
+        rois += analog;
+    }
+
+    return "{\"status\":\"" + jsonEscape(getActStatus()) + "\",\"numbers\":[" + numbers + "],\"rois\":[" + rois + "]}";
+}
+
 /**
  * @returns a vector of all current sequences (empty while the flow is not initialized)
  **/

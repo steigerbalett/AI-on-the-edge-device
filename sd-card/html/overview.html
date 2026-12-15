@@ -74,6 +74,12 @@
 		<tr>
 			<th class="th">Value</th>
 			<td class="tg-1" rowspan="13">
+				<div id="viewswitch" style="padding-left: 5px; padding-bottom: 5px;">
+					<label><input type="radio" name="view" value="meter" onchange="SetView(this.value)"> Meter</label>
+					<label style="padding-left: 10px;"><input type="radio" name="view" value="image" onchange="SetView(this.value)"> Camera image</label>
+					<span id="meterstate" style="padding-left: 10px; font-size: 13px; color: gray;"></span>
+				</div>
+				<div id="meter" data-darkmode-keep style="display:none; padding-left: 5px; max-width: 100%;"></div>
 				<div id="fastpreview" style="display:none; padding-left: 5px; padding-bottom: 5px;">
 					<button id="fastpreviewbutton" onclick="RequestFastPreview()">Load image</button>
 					<span id="fastpreviewstate" style="padding-left: 10px;"></span>
@@ -154,14 +160,171 @@
 
 		$(document).ready(function() {
 			LoadData();
-			CheckFastMode();
+			SetView(StoredView());
 		});
+
+		/* ---------- View: meter drawing (SVG) or camera image ---------- */
+		var VIEW_KEY = "aiOnTheEdgeOverviewView";
+		var view = null;
+		var meterTimer = null;
+		var meterLast = "";
+
+		function StoredView() {
+			try {
+				return (localStorage.getItem(VIEW_KEY) === "image") ? "image" : "meter";
+			} catch (e) {
+				return "meter";
+			}
+		}
+
+		function SetView(newView, temporary) {
+			view = newView;
+			if (!temporary) {
+				try { localStorage.setItem(VIEW_KEY, view); } catch (e) {}
+			}
+			document.querySelectorAll('input[name="view"]').forEach(function(r) { r.checked = (r.value == view); });
+			clearTimeout(meterTimer);
+
+			if (view == "meter") {
+				document.getElementById("img").style.display = "none";
+				document.getElementById("fastpreview").style.display = "none";
+				document.getElementById("meter").style.display = "";
+				meterLast = "";
+				LoadMeter();
+			}
+			else {
+				document.getElementById("meter").style.display = "none";
+				$('#meterstate').html("");
+				CheckFastMode();
+			}
+		}
+
+		// The meter data is small, it is loaded every 5 s (also in fast mode)
+		function LoadMeter() {
+			clearTimeout(meterTimer);
+			var xhttp = new XMLHttpRequest();
+			xhttp.onreadystatechange = function() {
+				if (this.readyState != 4 || view != "meter") return;
+				if (this.status == 200) {
+					if (this.responseText != meterLast) {
+						meterLast = this.responseText;
+						try {
+							DrawMeter(JSON.parse(this.responseText));
+						}
+						catch (e) {
+							$('#meterstate').html("Invalid data from the device");
+						}
+					}
+					meterTimer = setTimeout(LoadMeter, 5000);
+				}
+				else if (this.status == 404) {
+					// firmware without /roi.json
+					SetView("image", true);
+					$('#meterstate').html("(the meter view needs a newer firmware)");
+				}
+				else {
+					$('#meterstate').html(this.status == 403 ? "Waiting for the flow to start ..." : "No connection");
+					meterTimer = setTimeout(LoadMeter, 5000);
+				}
+			};
+			xhttp.open("GET", getDomainname() + '/roi.json?' + Date.now(), true);
+			xhttp.send();
+		}
+
+		function SvgEscape(text) {
+			return String(text).replace(/[&<>"]/g, function(c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; });
+		}
+
+		function Num(v) {
+			return (Math.round(v * 10) / 10).toString();
+		}
+
+		// Digit as counter wheel: the fraction of the value moves the wheel to the next digit
+		function DrawDigit(r, k) {
+			var cx = r.x + r.dx / 2;
+			var size = r.dy * 0.72;
+			var out = '<clipPath id="clip' + k + '"><rect x="' + r.x + '" y="' + r.y + '" width="' + r.dx + '" height="' + r.dy + '" rx="' + Num(r.dx * 0.1) + '"/></clipPath>';
+			out += '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.dx + '" height="' + r.dy + '" rx="' + Num(r.dx * 0.1) + '" fill="#1b1b1b" stroke="' + (r.value === null ? "#e00" : "#555") + '" stroke-width="' + Num(Math.max(1, r.dx * 0.06)) + '"/>';
+			if (r.value === null) {
+				out += '<text x="' + Num(cx) + '" y="' + Num(r.y + r.dy / 2) + '" font-size="' + Num(size) + '" fill="#f44" text-anchor="middle" dominant-baseline="central">N</text>';
+				return out;
+			}
+			var base = Math.floor(r.value) % 10;
+			var frac = r.value - Math.floor(r.value);
+			var shift = frac * r.dy;
+			out += '<g clip-path="url(#clip' + k + ')" fill="#fff" font-size="' + Num(size) + '" text-anchor="middle" dominant-baseline="central">';
+			for (var j = -1; j <= 1; j++) {
+				var d = (base + j + 10) % 10;
+				out += '<text x="' + Num(cx) + '" y="' + Num(r.y + r.dy / 2 + j * r.dy - shift) + '">' + d + '</text>';
+			}
+			out += '</g>';
+			// shadow at the top and bottom edge like a real counter window
+			out += '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.dx + '" height="' + r.dy + '" rx="' + Num(r.dx * 0.1) + '" fill="url(#wheelshade)"/>';
+			return out;
+		}
+
+		// Analog pointer as dial: 0 at the top, clockwise, 36 degrees per number
+		function DrawAnalog(r) {
+			var cx = r.x + r.dx / 2;
+			var cy = r.y + r.dy / 2;
+			var rad = Math.min(r.dx, r.dy) / 2 * 0.95;
+			var out = '<circle cx="' + Num(cx) + '" cy="' + Num(cy) + '" r="' + Num(rad) + '" fill="#fafafa" stroke="' + (r.value === null ? "#e00" : "#333") + '" stroke-width="' + Num(Math.max(1, rad * 0.06)) + '"/>';
+			for (var i = 0; i < 10; i++) {
+				var a = i * 36 * Math.PI / 180;
+				var sx = Math.sin(a), sy = -Math.cos(a);
+				out += '<line x1="' + Num(cx + sx * rad * 0.82) + '" y1="' + Num(cy + sy * rad * 0.82) + '" x2="' + Num(cx + sx * rad * 0.95) + '" y2="' + Num(cy + sy * rad * 0.95) + '" stroke="#333" stroke-width="' + Num(Math.max(0.5, rad * 0.04)) + '"/>';
+				out += '<text x="' + Num(cx + sx * rad * 0.62) + '" y="' + Num(cy + sy * rad * 0.62) + '" font-size="' + Num(rad * 0.3) + '" fill="#333" text-anchor="middle" dominant-baseline="central">' + i + '</text>';
+			}
+			if (r.value === null) {
+				out += '<text x="' + Num(cx) + '" y="' + Num(cy) + '" font-size="' + Num(rad * 0.7) + '" fill="#e00" text-anchor="middle" dominant-baseline="central">N</text>';
+				return out;
+			}
+			var angle = r.value * 36 * Math.PI / 180;
+			out += '<line x1="' + Num(cx - Math.sin(angle) * rad * 0.18) + '" y1="' + Num(cy + Math.cos(angle) * rad * 0.18) + '" x2="' + Num(cx + Math.sin(angle) * rad * 0.85) + '" y2="' + Num(cy - Math.cos(angle) * rad * 0.85) + '" stroke="#d00" stroke-linecap="round" stroke-width="' + Num(Math.max(1, rad * 0.09)) + '"' + (r.hidden ? ' stroke-dasharray="' + Num(rad * 0.15) + '" opacity="0.6"' : '') + '/>';
+			out += '<circle cx="' + Num(cx) + '" cy="' + Num(cy) + '" r="' + Num(rad * 0.1) + '" fill="#333"/>';
+			return out;
+		}
+
+		function DrawMeter(data) {
+			var rois = (data.rois || []).filter(function(r) { return r.dx > 0 && r.dy > 0; });
+			if (rois.length == 0) {
+				document.getElementById("meter").innerHTML = "";
+				$('#meterstate').html("No ROIs configured");
+				return;
+			}
+
+			var minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity, avg = 0;
+			rois.forEach(function(r) {
+				minx = Math.min(minx, r.x); miny = Math.min(miny, r.y);
+				maxx = Math.max(maxx, r.x + r.dx); maxy = Math.max(maxy, r.y + r.dy);
+				avg += Math.min(r.dx, r.dy) / rois.length;
+			});
+			var m = avg * 0.4;
+			var vb = [minx - m, miny - m, maxx - minx + 2 * m, maxy - miny + 2 * m].map(Num).join(" ");
+
+			var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" style="width:100%; max-height:70vh; display:block" font-family="Arial, Helvetica, sans-serif">';
+			svg += '<defs><linearGradient id="wheelshade" x1="0" y1="0" x2="0" y2="1">' +
+				'<stop offset="0" stop-color="#000" stop-opacity="0.7"/><stop offset="0.25" stop-color="#000" stop-opacity="0"/>' +
+				'<stop offset="0.75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></linearGradient></defs>';
+			svg += '<rect x="' + Num(minx - m) + '" y="' + Num(miny - m) + '" width="' + Num(maxx - minx + 2 * m) + '" height="' + Num(maxy - miny + 2 * m) + '" rx="' + Num(m) + '" fill="#e8e8e8"/>';
+			rois.forEach(function(r, k) {
+				var title = (r.number == "default" ? "" : r.number + ".") + r.name + ": " + (r.value === null ? "N" : r.value) +
+					(r.hidden ? " (covered, calculated)" : "") + (r.reused ? " (unchanged, last result)" : "");
+				svg += '<g><title>' + SvgEscape(title) + '</title>' + (r.type == "analog" ? DrawAnalog(r) : DrawDigit(r, k)) + '</g>';
+			});
+			svg += '</svg>';
+			document.getElementById("meter").innerHTML = svg;
+
+			var d = new Date();
+			$('#meterstate').html("Updated " + addZero(d.getHours()) + ":" + addZero(d.getMinutes()) + ":" + addZero(d.getSeconds()) +
+				(data.status ? " - " + SvgEscape(data.status) : ""));
+		}
 
 		// Fast mode: no automatic image (it would cost time in every round), only on button press
 		function CheckFastMode() {
 			var xhttp = new XMLHttpRequest();
 			xhttp.onreadystatechange = function() {
-				if (this.readyState != 4) return;
+				if (this.readyState != 4 || view != "image") return;
 				var state = null;
 				if (this.status == 200) {
 					try { state = JSON.parse(this.responseText); } catch (e) { state = null; }
@@ -261,7 +424,7 @@
 		function Refresh() {
 			setTimeout (function() {
 				LoadData();
-				if (fastMode === false) {
+				if (view == "image" && fastMode === false) {
 					LoadROIImage();
 				}
 				Refresh();

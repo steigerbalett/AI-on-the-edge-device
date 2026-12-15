@@ -110,6 +110,9 @@
         updateLabels(top, storedMode());
     }
 
+    var ICONS = { auto: "\u25D0", dark: "\u263E", light: "\u2600" };   // half circle, moon, sun
+    var TITLES = { auto: "Theme: Auto (follows the system)", dark: "Theme: Dark", light: "Theme: Light" };
+
     function updateLabels(win, mode) {
         var text = { auto: "Theme: Auto", dark: "Theme: Dark", light: "Theme: Light" }[mode];
         try {
@@ -117,7 +120,32 @@
             for (var i = 0; i < els.length; i++) {
                 els[i].textContent = text;
             }
+            var button = win.document.getElementById("darkmode-toggle");
+            if (button) {
+                button.textContent = ICONS[mode];
+                button.title = TITLES[mode] + " - click to switch";
+            }
         } catch (e) { /* other origin */ }
+    }
+
+    /* Visible switch in the top right corner of the topmost page (index.html shows every page in its
+     * frame, so it is visible on all pages). Pages can opt out with <html data-darkmode-nobutton>. */
+    function addToggle() {
+        if (topWindow() !== window || !document.body || document.getElementById("darkmode-toggle") ||
+            document.documentElement.hasAttribute("data-darkmode-nobutton")) {
+            return;
+        }
+        var button = document.createElement("button");
+        button.id = "darkmode-toggle";
+        button.type = "button";
+        button.setAttribute("data-darkmode-keep", "");
+        button.setAttribute("aria-label", "Switch theme");
+        button.style.cssText = "position:fixed; top:6px; right:8px; z-index:10000; width:30px; height:30px; padding:0;" +
+            "border:1px solid #888; border-radius:50%; background:#444; color:#fff; font-size:17px; line-height:28px;" +
+            "cursor:pointer; opacity:0.85; font-family:Arial, sans-serif;";
+        button.onclick = function () { cycle(); };
+        document.body.appendChild(button);
+        updateLabels(window, storedMode());
     }
 
     // Auto -> Dark -> Light -> Auto
@@ -135,7 +163,10 @@
     window.darkMode = { cycle: cycle, refresh: refresh };
 
     refresh();
-    document.addEventListener("DOMContentLoaded", refresh);
+    document.addEventListener("DOMContentLoaded", function () {
+        refresh();
+        addToggle();
+    });
 
     if (window.matchMedia) {
         var query = window.matchMedia("(prefers-color-scheme: dark)");
