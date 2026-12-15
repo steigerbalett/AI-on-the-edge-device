@@ -3,6 +3,7 @@
 #ifndef CLASSFLOWCNNGENERAL_H
 #define CLASSFLOWCNNGENERAL_H
 
+#include "../../include/defines.h"
 #include"ClassFlowDefineTypes.h"
 #include "ClassFlowAlignment.h"
 
@@ -59,7 +60,7 @@ public:
     bool doFlow(string time);
 
     string getHTMLSingleStep(string host);
-    string getReadout(int _analog, bool _extendedResolution = false, int prev = -1, float _before_narrow_Analog = -1, float AnalogToDigitTransitionStart=9.2, bool ContinuousLastDigit = false); 
+    string getReadout(int _analog, bool _extendedResolution = false, int prev = -1, float _before_narrow_Analog = -1, float AnalogToDigitTransitionStart=9.2, bool ContinuousLastDigit = false, float DigitToDigitTransitionStart=Digit_Transition_Area_Forward); 
 
     string getReadoutRawString(int _analog);  
 

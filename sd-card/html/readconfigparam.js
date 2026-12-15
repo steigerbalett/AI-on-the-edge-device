@@ -150,8 +150,9 @@ function ParseConfig() {
     // settings. Only an explicit commented config.ini entry disables a setting.
     ParamAddValue(param, catname, "DecimalShift", 1, true, "0");
     ParamAddValue(param, catname, "AnalogToDigitTransitionStart", 1, true, "9.2");
+    ParamAddValue(param, catname, "DigitToDigitTransitionStart", 1, true, "9.7");
     ParamAddValue(param, catname, "ContinuousLastDigit", 1, true, "false");
-    ParamAddValue(param, catname, "ChangeRateThreshold", 1, true, "2");
+    ParamAddValue(param, catname, "ChangeRateThreshold", 1, true, "1");
     // ParamAddValue(param, catname, "PreValueUse", 1, true, "true");
     ParamAddValue(param, catname, "PreValueUse");
     ParamAddValue(param, catname, "PreValueAgeStartup");

@@ -1,5 +1,5 @@
 # Parameter `ChangeRateThreshold`
-Default Value: `2`
+Default Value: `1`
 
 Range: `0` .. `9`.
 
@@ -8,6 +8,9 @@ This parameter is intended to compensate for small reading fluctuations that occ
 
 It is only applied to the last digit of the read value (See example below).
 If the read value is within PreValue +/- Threshold, no further calculation is carried out and the Value/Prevalue remains at the old value.
+
+The PreValue does not follow such small changes, so a slowly rising meter is only reported once it has moved more than the threshold.
+`1` suppresses the usual flicker of the last digit by one step and delays a real change by one step at most; `2` holds back changes of up to two steps.
 
 !!! Note
     If you edit the config file manually, you must prefix this parameter with `<NUMBER>` followed by a dot (eg. `main.ChangeRateThreshold`). The reason is that this parameter is specific for each `<NUMBER>` (`<NUMBER>` is the name of the number sequence defined in the ROI's).

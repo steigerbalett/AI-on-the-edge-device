@@ -10,6 +10,7 @@
 #include "freertos/task.h"
 #include <cstdint>
 #include <limits.h>
+#include <algorithm>
 
 static const char* TAG = "C FIND TEMPL";
 
@@ -185,23 +186,57 @@ bool CFindTemplate::CalculateSimularities(uint8_t* _rgb_tmpl, int _startx, int _
         _startx < 0 || _starty < 0 || tpl_width > width || tpl_height > height ||
         _startx > width - tpl_width || _starty > height - tpl_height) return false;
 
-    // Walk the template, not the search area: the former loop ran over the search area size (plus one)
-    // and so read past the end of the template buffer and compared pixels that are not part of the marker.
-    for (xouter = 0; xouter < tpl_width; xouter++)
-        for (youter = 0; youter < tpl_height; ++youter)
-        {
-            stbi_uc* p_org = rgb_image + (channels * ((youter + _starty) * width + (xouter + _startx)));
-            stbi_uc* p_tpl = _rgb_tmpl + (channels * (youter * tpl_width + xouter));
-            for (_ch = 0; _ch < channels; ++_ch)
+    // Mean and spread of every colour channel: the camera's exposure / white balance changes from round to
+    // round (brightness, contrast and colour cast). The image is mapped onto the template before comparing,
+    // like the "skip unchanged ROIs" check does, so an exposure change alone does not make the match look
+    // worse and trigger the slow full search.
+    // Walk the template, not the search area (the former loop read past the end of the template buffer).
+    const int nch = std::min(channels, 4);
+    double sumO[4] = {0}, sumT[4] = {0}, sqO[4] = {0}, sqT[4] = {0};
+    const long int perChannel = (long int)tpl_width * tpl_height;
+    for (youter = 0; youter < tpl_height; ++youter)
+    {
+        const stbi_uc* p_org = rgb_image + (channels * ((youter + _starty) * width + _startx));
+        const stbi_uc* p_tpl = _rgb_tmpl + (channels * (youter * tpl_width));
+        for (xouter = 0; xouter < tpl_width; ++xouter, p_org += channels, p_tpl += channels)
+            for (_ch = 0; _ch < nch; ++_ch)
             {
-                dif = (int)p_tpl[_ch] - (int)p_org[_ch];
-                aktSAD += dif * dif;                
+                sumT[_ch] += p_tpl[_ch];
+                sqT[_ch] += (double)p_tpl[_ch] * p_tpl[_ch];
+                sumO[_ch] += p_org[_ch];
+                sqO[_ch] += (double)p_org[_ch] * p_org[_ch];
+            }
+    }
+    float gain[4], offset[4];
+    for (_ch = 0; _ch < nch; ++_ch)
+    {
+        const double mO = sumO[_ch] / perChannel, mT = sumT[_ch] / perChannel;
+        const double vO = sqO[_ch] / perChannel - mO * mO, vT = sqT[_ch] / perChannel - mT * mT;
+        double g = (vO > 1.0 && vT > 0.0) ? sqrt(vT / vO) : 1.0;
+        if (g < 0.5) g = 0.5; else if (g > 2.0) g = 2.0;      // more than a factor 2 is not an exposure change any more
+
+        gain[_ch] = (float)g;
+        offset[_ch] = (float)(mT - g * mO);
+    }
+
+    // Template minus the corrected image. Only the first nch (max. 4) channels are compared.
+    // SAD, min, max and avg are computed as before, only on the corrected values.
+    for (youter = 0; youter < tpl_height; ++youter)
+    {
+        const stbi_uc* p_org = rgb_image + (channels * ((youter + _starty) * width + _startx));
+        const stbi_uc* p_tpl = _rgb_tmpl + (channels * (youter * tpl_width));
+        for (xouter = 0; xouter < tpl_width; ++xouter, p_org += channels, p_tpl += channels)
+            for (_ch = 0; _ch < nch; ++_ch)
+            {
+                const float d = (float)p_tpl[_ch] - (gain[_ch] * p_org[_ch] + offset[_ch]);
+                dif = (int)lrintf(d);
+                aktSAD += (double)d * d;
                 if (dif < minDif) minDif = dif;
                 if (dif > maxDif) maxDif = dif;
-                avgDifSum += dif;
+                avgDifSum += d;
                 anz++;
             }
-        }
+    }
 
     if (anz == 0) return false;
     avg = avgDifSum / anz;
