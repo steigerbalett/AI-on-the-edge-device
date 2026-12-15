@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" xml:lang="en">
 <head>
+    <script type="text/javascript" src="darkmode.js?v=$COMMIT_HASH"></script>
     <link rel="icon" href="favicon.ico?v=$COMMIT_HASH" type="image/x-icon">
     <link rel="apple-touch-icon" href="watermeter.svg?v=$COMMIT_HASH" />
     <title>AI on the edge</title>
@@ -84,7 +85,7 @@
 </table>
 
 
-<div class="menu" onmouseover="resetMenu()">
+<div class="menu" onmouseover="resetMenu()" data-darkmode-keep>
   <ul>
     <li><a href="#" onclick="loadPage('overview.html?v=$COMMIT_HASH');">Overview</a></li>
     <li><a>Settings <i class="arrow down"></i></a>
@@ -133,6 +134,7 @@
             <li><a href="#" onclick="loadPage('reboot_page.html?v=$COMMIT_HASH');">Reboot</a></li>
             <li><a href="#" onclick="loadPage('info.html?v=$COMMIT_HASH');">Info</a></li>
             <li><a href="https://jomjol.github.io/AI-on-the-edge-device-docs/" target="_blank">Help</a></li>
+            <li><a href="#" onclick="return darkMode.cycle();" data-darkmode-label title="Auto (follows the system), Dark or Light">Theme: Auto</a></li>
         </ul>
     </li>
     <li id="ManualControl"><a>Manual Control <i class="arrow down"></i></a>

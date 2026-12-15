@@ -1,0 +1,161 @@
+/*
+ * Dark mode for the web UI.
+ *
+ * The pages use many inline colors, so instead of a second color scheme the page body is
+ * inverted (filter: invert + hue-rotate keeps the hues) and pictures, camera images, video and
+ * canvases are inverted back, so they keep their real colors.
+ *
+ * Pages are shown inside the iframe of index.html (and setup.html). Only the topmost page
+ * inverts its body, which also inverts the frames inside it. Every page below it only inverts
+ * its own pictures back. The choice ("auto", "dark", "light") is stored in localStorage,
+ * "auto" follows the dark mode setting of the operating system / browser.
+ *
+ * Include it as early as possible in <head>, it sets the theme before the page is drawn.
+ */
+(function () {
+    "use strict";
+
+    var KEY = "aiOnTheEdgeTheme";
+    var MODES = ["auto", "dark", "light"];
+    // pictures and elements marked with data-darkmode-keep keep their real colors
+    var MEDIA = "img, video, canvas, picture, object, embed, [data-darkmode-keep]";
+    var INVERT = "filter: invert(1) hue-rotate(180deg);";
+
+    function topWindow() {
+        try {
+            if (window.top && window.top.document) {
+                return window.top;  // same origin: the topmost page decides
+            }
+        } catch (e) { /* other origin */ }
+        return window;
+    }
+
+    function storedMode() {
+        try {
+            var mode = window.localStorage.getItem(KEY);
+            if (MODES.indexOf(mode) >= 0) {
+                return mode;
+            }
+        } catch (e) { /* storage disabled */ }
+        return "auto";
+    }
+
+    function isDark(mode) {
+        if (mode === "auto") {
+            return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        }
+        return mode === "dark";
+    }
+
+    function addStyle(doc) {
+        if (doc.getElementById("darkmode-style")) {
+            return;
+        }
+        var css =
+            /* topmost page: dark canvas, inverted body */
+            "html[data-theme='dark'] { background-color: #000; }\n" +
+            "html[data-theme='dark'] body { " + INVERT + " }\n" +
+            /* pictures in an inverted page get their real colors back */
+            MEDIA.split(", ").map(function (m) { return "html[data-theme='dark'] body " + m; }).join(", ") + " { " + INVERT + " }\n" +
+            /* no double inversion of pictures inside a kept element */
+            "html[data-theme='dark'] [data-darkmode-keep] img, html[data-theme='dark'] [data-darkmode-keep] canvas { filter: none; }\n" +
+            MEDIA.split(", ").map(function (m) { return "html[data-dark-media] " + m; }).join(", ") + " { " + INVERT + " }\n";
+        var style = doc.createElement("style");
+        style.id = "darkmode-style";
+        style.appendChild(doc.createTextNode(css));
+        (doc.head || doc.documentElement).appendChild(style);
+    }
+
+    // Sets the theme of one window and of all same origin frames inside it
+    function applyTo(win, dark, isTop) {
+        var doc;
+        try {
+            doc = win.document;
+        } catch (e) {
+            return;  // frame of another origin
+        }
+        if (!doc || !doc.documentElement) {
+            return;
+        }
+        addStyle(doc);
+        var root = doc.documentElement;
+        if (isTop && dark) {
+            root.setAttribute("data-theme", "dark");
+        } else {
+            root.removeAttribute("data-theme");
+        }
+        if (!isTop && dark) {
+            root.setAttribute("data-dark-media", "");
+        } else {
+            root.removeAttribute("data-dark-media");
+        }
+        for (var i = 0; i < win.frames.length; i++) {
+            applyTo(win.frames[i], dark, false);
+        }
+    }
+
+    function refresh() {
+        var top = topWindow();
+        var dark = isDark(storedMode());
+        if (top === window) {
+            applyTo(window, dark, true);
+        } else {
+            // a frame only follows the topmost page
+            var topDark = false;
+            try {
+                topDark = top.document.documentElement.getAttribute("data-theme") === "dark";
+            } catch (e) { /* other origin */ }
+            applyTo(window, topDark, false);
+        }
+        updateLabels(top, storedMode());
+    }
+
+    function updateLabels(win, mode) {
+        var text = { auto: "Theme: Auto", dark: "Theme: Dark", light: "Theme: Light" }[mode];
+        try {
+            var els = win.document.querySelectorAll("[data-darkmode-label]");
+            for (var i = 0; i < els.length; i++) {
+                els[i].textContent = text;
+            }
+        } catch (e) { /* other origin */ }
+    }
+
+    // Auto -> Dark -> Light -> Auto
+    function cycle() {
+        var next = MODES[(MODES.indexOf(storedMode()) + 1) % MODES.length];
+        try {
+            window.localStorage.setItem(KEY, next);
+        } catch (e) { /* storage disabled */ }
+        var top = topWindow();
+        applyTo(top, isDark(next), true);
+        updateLabels(top, next);
+        return false;
+    }
+
+    window.darkMode = { cycle: cycle, refresh: refresh };
+
+    refresh();
+    document.addEventListener("DOMContentLoaded", refresh);
+
+    if (window.matchMedia) {
+        var query = window.matchMedia("(prefers-color-scheme: dark)");
+        var onChange = function () {
+            if (topWindow() === window && storedMode() === "auto") {
+                refresh();
+            }
+        };
+        if (query.addEventListener) {
+            query.addEventListener("change", onChange);
+        } else if (query.addListener) {
+            query.addListener(onChange);
+        }
+    }
+
+    // another tab changed the theme
+    window.addEventListener("storage", function (event) {
+        if (event.key === KEY && topWindow() === window) {
+            applyTo(window, isDark(storedMode()), true);
+            updateLabels(window, storedMode());
+        }
+    });
+})();

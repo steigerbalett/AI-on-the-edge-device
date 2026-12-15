@@ -683,7 +683,7 @@ esp_err_t handler_wasserzaehler(httpd_req_t *req)
         {
             std::string txt;
             httpd_resp_set_type(req, "text/html; charset=utf-8");
-            txt = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"></head><body style=\"font-family: arial\">";
+            txt = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><script src=\"/darkmode.js\"></script></head><body style=\"font-family: arial\">";
 
             if ((countRounds <= 1) && (status != std::string("Flow finished")))
             {
