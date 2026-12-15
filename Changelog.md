@@ -1,4 +1,6 @@
-# [Unreleased]
+# [17.0.0] - 2026-12-15
+
+For a full list of changes see [Full list of changes](https://github.com/steigerbalett/AI-on-the-edge-device/compare/v16.1.0...v17.0.0)
 
 ### Core Changes and Bug fixes
 - MQTT: new parameter `[MQTT] PublishRawValue` (default `false`). By default the raw value is no longer sent (topic `raw`, field `raw` in the topic `json`), a retained raw value is deleted once and the Home Assistant entity "Raw Value" is removed. Unreadable digits (`00N51.18`) no longer reach Home Assistant
