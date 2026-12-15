@@ -4,6 +4,7 @@
 
 ## Table of Contents
 
+- [Why this fork? 🔀](#why-this-fork-)
 - [Key Features 🚀](#key-features-)
 - [Workflow 🔧](#workflow-)
 - [Impressions 📷](#impressions-)
@@ -48,6 +49,40 @@ Let's explore how to make **AI on the Edge** a reality! 🌟
 > This is a fork of [jomjol/AI-on-the-edge-device](https://github.com/jomjol/AI-on-the-edge-device) (ESP-IDF 6.1.1, faster rounds, crash dump, optional MQTT raw value and more, see the [Changelog](Changelog.md)). It uses its own partition table with a `coredump` partition, so the first installation has to be flashed over USB. Releases of this fork are on the [Releases page](https://github.com/steigerbalett/AI-on-the-edge-device/releases).
 
 All you need is an [ESP32 board with a supported camera](https://jomjol.github.io/AI-on-the-edge-device-docs/Hardware-Compatibility/) and some practical skills. 🛠️
+
+---
+
+<br>
+
+## Why this fork? 🔀
+The original firmware works well for reading a meter a few times per hour. This fork was made to read a water meter much more often and more reliably, so that the consumption can be followed closely (e.g. to see single taps, the toilet flush or a small leak) instead of only a few points per hour.
+
+### 🛡️ Stability
+- **Watchdog**: a flow step that hangs or fails several times in a row is detected and the device recovers on its own. Every planned reboot is logged with its cause and shown after the restart ("State before last reset").
+- **Crash dump**: after a crash the log shows task, program counter and backtrace, the full dump can be downloaded via `/coredump` (own partition table with a `coredump` partition).
+- **Safe updates and settings**: an OTA update checks the file before touching anything and keeps the old web UI if the new one cannot be unpacked, `wlan.ini` is written atomically, most settings are applied without a reboot.
+- **Network**: WiFi modem sleep off by default, MQTT errors name their cause, Home Assistant discovery is sent again after every reconnect, a failed MQTT round is no longer reported as success.
+- **Current base**: ESP-IDF 6.1.1 with up-to-date components and libraries.
+
+### ⚡ Speed
+- **Skip unchanged ROIs**: digits and pointers whose image did not change keep their last result, the neural network only runs for the ROIs that changed.
+- **Models stay in PSRAM**, only a size/date check per round instead of reading them from the SD card every time.
+- **Faster image processing**: initial rotation, marker search and alignment in one pass, image processing and the TFLite wrapper built with `-O2`, the flow runs on its own CPU core.
+- **Faster default model** `dig-class100-0182` (about 3x faster than `dig-cont_0900`), 240 MHz CPU clock.
+- **Fast mode** (`[AutoTimer] FastMode`): short wait before the picture, alignment only transforms the ROIs, preview images only on request.
+
+### 🎯 More data points, more precise consumption
+| | Original | This fork |
+|---|---|---|
+| Default interval | 5 min (12 readings per hour) | 0.5 min (120 readings per hour) |
+| Shortest interval in the web UI | 1 min | 0.1 min = 6 s, or `Continuous`: next round right after the previous one |
+
+- More readings per hour give a finer consumption curve and a flow rate that reacts within seconds instead of minutes, short consumers and small leaks become visible.
+- **Better readings at digit transitions**: `DigitToDigitTransitionStart` per number, unreadable digits (`N`) are calculated from their neighbours, the previous value and the trend, covered analog pointers can be calculated from the other pointers.
+- **Plausibility check per minute** (`MaxRateType = RateChange`): before, the allowed change grew after rejected rounds until every reading was rejected.
+- **Optional raw value** (`[MQTT] PublishRawValue`, off by default): only checked values reach Home Assistant.
+
+See the [Changelog](Changelog.md) for the full list.
 
 ---
 
