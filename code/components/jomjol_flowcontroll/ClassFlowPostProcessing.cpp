@@ -993,7 +993,7 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                 NUMBERS[j]->ReturnRawValue = flowDigit->getReadout(j, false, previous_value, NUMBERS[j]->analog_roi->ROI[0]->result_float, NUMBERS[j]->AnalogToDigitTransitionStart, NUMBERS[j]->ContinuousLastDigit, NUMBERS[j]->DigitToDigitTransitionStart) + NUMBERS[j]->ReturnRawValue;
             }
             else {
-                NUMBERS[j]->ReturnRawValue = flowDigit->getReadout(j, NUMBERS[j]->isExtendedResolution, previous_value, -1, NUMBERS[j]->AnalogToDigitTransitionStart, NUMBERS[j]->DigitToDigitTransitionStart);        // Extended Resolution only if there are no analogue digits
+                NUMBERS[j]->ReturnRawValue = flowDigit->getReadout(j, NUMBERS[j]->isExtendedResolution, previous_value, -1, NUMBERS[j]->AnalogToDigitTransitionStart, false, NUMBERS[j]->DigitToDigitTransitionStart);        // Extended Resolution only if there are no analogue digits
             }
         }
 	    
