@@ -13,11 +13,9 @@
 - [Flashing the ESP32 💾](#flashing-the-esp32-)
 - [Flashing the SD Card 💾](#flashing-the-sd-card-)
 - [Casing 🛠️](#casing-%EF%B8%8F)
-- [Donate ☕](#donate-)
 - [Support 💬](#support-)
 - [Changes and History 📜](#changes-and-history-)
 - [Build It Yourself 🔨](#build-it-yourself-)
-- [Tools 🛠️](#tools-%EF%B8%8F)
 - [Additional Ideas 💡](#additional-ideas-)
 - [Our Contributors ❤️](#our-contributors-%EF%B8%8F)
 
@@ -30,12 +28,10 @@
 
 
 
-[![made-with-c++](https://img.shields.io/badge/Made%20with-C++-1f425f.svg)](https://github.com/jomjol/AI-on-the-edge-device/tree/main/code)
+[![made-with-c++](https://img.shields.io/badge/Made%20with-C++-1f425f.svg)](code)
 [![Doc](https://img.shields.io/badge/Doc-MkDocs-526CFE.svg)](https://jomjol.github.io/AI-on-the-edge-device-docs/)
-[![Total downloads](https://img.shields.io/github/downloads/jomjol/AI-on-the-edge-device/total.svg)](https://GitHub.com/jomjol/AI-on-the-edge-device/releases/)
-[![GitHub release](https://img.shields.io/github/release/jomjol/AI-on-the-edge-device.svg)](https://GitHub.com/jomjol/AI-on-the-edge-device/releases/)
-[![GitHub forks](https://img.shields.io/github/forks/jomjol/AI-on-the-edge-device.svg?style=social&label=Fork&maxAge=2592000)](https://GitHub.com/jomjol/AI-on-the-edge-device/network/)
-[![GitHub stars](https://img.shields.io/github/stars/jomjol/AI-on-the-edge-device.svg?style=social&label=Star&maxAge=2592000)](https://GitHub.com/jomjol/AI-on-the-edge-device/stargazers/)
+[![GitHub release](https://img.shields.io/github/v/release/steigerbalett/AI-on-the-edge-device?include_prereleases)](https://github.com/steigerbalett/AI-on-the-edge-device/releases)
+[![Upstream](https://img.shields.io/badge/Fork%20of-jomjol%2FAI--on--the--edge--device-lightgrey.svg)](https://github.com/jomjol/AI-on-the-edge-device)
 
 <p align="center" id="top">
   <img src="images/icon/watermeter.svg" width="150px">
@@ -45,6 +41,9 @@ Artificial intelligence is everywhere, from speech to image recognition. While m
 This project demonstrates edge computing using the **ESP32**, a low-cost, AI-capable device, to digitize your analog meters—whether water, gas, or electricity. With affordable hardware and simple instructions, you can turn any standard meter into a smart device.
 
 Let's explore how to make **AI on the Edge** a reality! 🌟
+
+> [!NOTE]
+> This is a fork of [jomjol/AI-on-the-edge-device](https://github.com/jomjol/AI-on-the-edge-device) (ESP-IDF 6.1.1, faster rounds, crash dump, optional MQTT raw value and more, see the [Changelog](Changelog.md)). It uses its own partition table with a `coredump` partition, so the first installation has to be flashed over USB. Releases of this fork are on the [Releases page](https://github.com/steigerbalett/AI-on-the-edge-device/releases).
 
 All you need is an [ESP32 board with a supported camera](https://jomjol.github.io/AI-on-the-edge-device-docs/Hardware-Compatibility/) and some practical skills. 🛠️
 
@@ -129,7 +128,15 @@ For further background information, head to:
 <br>
 
 ## Download 🔽
-The latest available version can be found on the [Releases page](https://github.com/jomjol/AI-on-the-edge-device/releases).
+The latest available version can be found on the [Releases page](https://github.com/steigerbalett/AI-on-the-edge-device/releases). Every release contains:
+
+| File | Use |
+|---|---|
+| `AI-on-the-edge-device__usb-flash-0x0__<version>.bin` | first installation over USB, written to address `0x0` |
+| `AI-on-the-edge-device__update__<version>.zip` | update via *System → OTA Update* (firmware, Web UI, models) |
+| `AI-on-the-edge-device__sd-karte-komplett__<version>.zip` | content of a new SD card |
+| `AI-on-the-edge-device__firmware/bootloader/partitions__<version>.bin` | single images (`0x10000`, `0x1000`, `0x8000`) |
+| `AI-on-the-edge-device__firmware-elf__<version>.elf` | debug symbols for the `/coredump` backtrace |
 
 ---
 
@@ -139,10 +146,11 @@ The latest available version can be found on the [Releases page](https://github.
 Initially, you will have to flash the ESP32 via a USB connection. Later updates are possible directly over the air (OTA using Wi-Fi).
 
 There are different ways to flash your ESP32:
-- The preferred way is the [Web Installer and Console](https://jomjol.github.io/AI-on-the-edge-device/index.html), a browser-based tool to flash the ESP32 and extract the log over USB:  
-  ![](images/web-installer.png)
+- ESPtool (command-line tool), see below
+- [ESP Tool (esptool-js)](https://espressif.github.io/esptool-js/) in the browser, without Python
 - Flash Tool from Espressif
-- ESPtool (command-line tool)
+
+The [Web Installer](https://jomjol.github.io/AI-on-the-edge-device/index.html) of the original project installs the upstream firmware with the old partition table, not this fork. It can still be used as a serial console to read the log.
 
 See the [documentation](https://jomjol.github.io/AI-on-the-edge-device-docs/Installation/) for more information.
 
@@ -169,14 +177,17 @@ The commands below are written for esptool 5 (`write-flash`, `erase-flash`). On 
 
 **4. Get the files**
 
-Download `AI-on-the-edge-device__manual-setup__<version>.zip` from the [Releases page](https://github.com/jomjol/AI-on-the-edge-device/releases) and unzip it. It contains:
+Download the files from the [Releases page](https://github.com/steigerbalett/AI-on-the-edge-device/releases):
 
 | File | Address | Content |
 |---|---|---|
-| `bootloader.bin` | `0x1000` | 2nd stage bootloader |
-| `partitions.bin` | `0x8000` | partition table |
-| `firmware.bin` | `0x10000` | the firmware (first OTA slot) |
-| `sd-card.zip` | – | content of the SD card, see [Flashing the SD Card](#flashing-the-sd-card-) |
+| `AI-on-the-edge-device__usb-flash-0x0__<version>.bin` | `0x0` | merged image: bootloader, partition table and firmware |
+| `AI-on-the-edge-device__bootloader__<version>.bin` | `0x1000` | 2nd stage bootloader |
+| `AI-on-the-edge-device__partitions__<version>.bin` | `0x8000` | partition table |
+| `AI-on-the-edge-device__firmware__<version>.bin` | `0x10000` | the firmware (first OTA slot) |
+| `AI-on-the-edge-device__sd-karte-komplett__<version>.zip` | – | content of the SD card, see [Flashing the SD Card](#flashing-the-sd-card-) |
+
+Either the merged image or the three single files are needed, not both.
 
 **5. Erase the flash (recommended for the first installation and after a partition table change)**
 
@@ -188,27 +199,29 @@ Erasing also removes the OTA selection of an older installation. Without it, the
 
 **6. Write the firmware**
 
+The merged image is written to address `0x0`:
+
+```
+esptool --chip esp32 --port COM5 --baud 460800 write-flash 0x0 AI-on-the-edge-device__usb-flash-0x0__<version>.bin
+```
+
+Or the single files (renamed to `bootloader.bin`, `partitions.bin` and `firmware.bin`):
+
 ```
 esptool --chip esp32 --port COM5 --baud 460800 write-flash --flash-mode dio --flash-freq 40m --flash-size 4MB 0x1000 bootloader.bin 0x8000 partitions.bin 0x10000 firmware.bin
-```
-
-If a single merged image is provided (one `.bin` that contains bootloader, partition table and firmware), it is written to address `0x0` instead:
-
-```
-esptool --chip esp32 --port COM5 --baud 460800 write-flash 0x0 merged-image.bin
 ```
 
 Replace `COM5` with your port. After `Hash of data verified.` press **RST** (and remove the GPIO0–GND bridge).
 
 **7. Check the start (optional)**
 
-The boot log can be read with any serial monitor at 115200 baud, e.g. the [Web Installer and Console](https://jomjol.github.io/AI-on-the-edge-device/index.html) or `py -m serial.tools.miniterm COM5 115200` (Windows; installed together with esptool).
+The boot log can be read with any serial monitor at 115200 baud, e.g. the console of the [Web Installer](https://jomjol.github.io/AI-on-the-edge-device/index.html) or `py -m serial.tools.miniterm COM5 115200` (Windows; installed together with esptool).
 
 **Troubleshooting**
 - `Failed to connect to ESP32: No serial data received`: the board is not in download mode (step 3), or the port is wrong or used by another program (close serial monitors).
 - Errors in the middle of writing: use a lower speed, `--baud 115200`, a shorter USB cable or a different USB port.
 - Brownout or boot loops after flashing: the ESP32-CAM needs a stable 5 V supply with at least 500 mA, PC USB ports and thin cables often are not enough.
-- A browser-based alternative without Python is [ESP Tool (esptool-js)](https://espressif.github.io/esptool-js/): *Connect*, add the files with the addresses from the table above (or the merged image at `0x0`), *Program*.
+- A browser-based alternative without Python is [ESP Tool (esptool-js)](https://espressif.github.io/esptool-js/): *Connect*, add the merged image at `0x0` (or the single files with the addresses from the table above), *Program*.
 
 ---
 
@@ -235,24 +248,8 @@ Various 3D-printable housings can be found here:
 
 <br>
 
-## Donate ☕
-If you'd like to support the developer with a cup of coffee, you can do so via [PayPal](https://www.paypal.com/donate?hosted_button_id=8TRSVYNYKDSWL).
-
-<p align="center">
-  <a href="https://www.paypal.com/donate?hosted_button_id=8TRSVYNYKDSWL"><img border="0" src="images/paypal.png" width="200px" target="_blank"></a>
-</p>
-
----
-
-<br>
-
 ## Support 💬
-If you have any technical problems, please search the [discussions](https://github.com/jomjol/AI-on-the-edge-device/discussions). In case you find a bug or have a feature request, please open an [issue](https://github.com/jomjol/AI-on-the-edge-device/issues).
-
-For any other issues, you can contact the developer via email:  
-<p align="center">
-  <img src="images/mail.jpg" height="25">
-</p>
+Problems and feature requests that concern only this fork (see the [Changelog](Changelog.md)) go to the [issues of this fork](https://github.com/steigerbalett/AI-on-the-edge-device/issues). For general questions about setup and configuration, search the [discussions](https://github.com/jomjol/AI-on-the-edge-device/discussions) of the original project.
 
 ---
 
@@ -272,16 +269,8 @@ See the [Build Instructions](code/README.md) for step-by-step guidance.
 
 <br>
 
-## Tools 🛠️
-* Logfile downloader and combiner (Thanks to [reserve85](https://github.com/reserve85))  
-  * It can be found at ['/tools/logfile-tool'](https://github.com/jomjol/AI-on-the-edge-device/tree/main/tools/logfile-tool).
-
----
-
-<br>
-
 ## Additional Ideas 💡
-There are some ideas and feature requests which are not currently being pursued—mainly due to capacity constraints on the part of the developers. These features are collected in the [issues](https://github.com/jomjol/AI-on-the-edge-device/issues) and in [FeatureRequest.md](FeatureRequest.md).
+There are some ideas and feature requests which are not currently being pursued—mainly due to capacity constraints on the part of the developers. These features are collected in the [issues](https://github.com/jomjol/AI-on-the-edge-device/issues) of the original project and in [FeatureRequest.md](FeatureRequest.md).
 
 ---
 
