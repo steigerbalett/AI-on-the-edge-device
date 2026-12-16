@@ -9,7 +9,9 @@
 
 <style>
 .h_iframe_explain iframe {
-    width:995px;
+    width:100%;
+    box-sizing:border-box;
+    border:0;
     height:155px;
     padding:5px;
     padding-top:0px;
@@ -17,7 +19,8 @@
 }
 
 .h_iframe iframe {
-    width:995px;
+    width:100%;
+    box-sizing:border-box;
     height:800px;
     padding:5px;
 }
@@ -34,7 +37,7 @@ p {font-size: 1em;}
 }
 
 table {
-    width: 1015px;
+    width: 100%;
 	padding: 0px;
 }
 
@@ -53,8 +56,15 @@ body, html {
     margin: 0px 0px 0px 2px;
     padding: 0;
     font-family: arial;
-    width: -moz-fit-content;
-    width: fit-content;
+}
+
+html.ui body { max-width: 1200px; width: auto; margin: 0 auto; }
+@media (max-width: 700px) {
+    .h_iframe iframe { height: 70vh; }
+    .h_iframe_explain iframe { height: 220px; }
+    .button { width: auto; }
+    h1 { font-size: 1.4em; }
+    h2 { font-size: 1.05em; }
 }
 
 </style>

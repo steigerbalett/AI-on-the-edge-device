@@ -1,204 +1,270 @@
-body, html {
-    max-width: 1022px;
-    min-width: 688px;
-    height: 100vh;
-    min-height: 100vh;
-    margin: 0px 0px 0px 2px;
-    padding: 0;
-    font-family: arial;
+/* Frame page index.html: header, menu and the frame with the pages. Adapts from phone to 4K. */
+
+:root {
+    --bar: #23272e;
+    --bar-hover: #d32f2f;
+    --sub-bg: #ffffff;
+    --sub-hover: #fbe9e9;
+    --sub-text: #23272e;
+    --shell-max: 2400px;
 }
 
-@media screen and (max-width:687px) {
-  body, html {
-    max-width: 687px;
-    height: 150vh;
-    min-height: 100vh;
-    margin: 0px 0px 0px 2px;
+html.ui.ui-shell, html.ui[data-ui-shell] {
+    height: 100%;
+}
+
+html.ui[data-ui-shell] body {
+    max-width: none;
+    height: 100%;
+    margin: 0;
     padding: 0;
-    font-family: arial;
-  }
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 .main {
     display: flex;
-    width: 100%;
-    height: 100%;
     flex-direction: column;
-    overflow: hidden;
-    font-family: arial;
+    height: 100%;
+    width: 100%;
 }
 
-.iframe {
-    flex: 1 1 auto;
-    margin: 5px 0px 8px 0px;
-    padding: 0;
-    border: 0px solid #333; /* black */
-    font-family: arial;
+/* header */
+.header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    max-width: var(--shell-max);
+    margin: 0 auto;
+    padding: 10px clamp(10px, 2.5vw, 40px);
+    padding-right: 52px;           /* theme button */
 }
 
-h1 {
-    font-size: 2em;
-    margin-block-end: 0.3em;
+.header .logo {
+    width: clamp(40px, 4vw, 72px);
+    height: auto;
+    flex: none;
 }
 
-h2 {
-    font-size: 1.5em;
-    margin-block-start: 0.3em;
+.header .titles {
+    min-width: 0;
 }
 
-h3 {
-    font-size: 1.2em;
+.header h1 {
+    margin: 0;
+    font-size: clamp(1.25rem, 1.1rem + 1vw, 2.4rem);
+    line-height: 1.2;
 }
 
-p {
-    font-size: 1em;
+.header .subtitle {
+    margin-top: 2px;
+    color: #5f6b7a;
+    font-size: clamp(0.85rem, 0.8rem + 0.35vw, 1.3rem);
 }
 
+html.ui .menu-toggle {
+    display: none;
+    margin-left: auto;
+    font-size: 24px;
+    line-height: 1;
+    padding: 6px 12px;
+    background: var(--bar);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* menu bar */
 .menu {
-  margin: 0px;
-  padding: 0px;
-  font-family: "Arial";
-  font-size: 18px;
-  font-weight: bold;
-  width: 100%;
-  background: #333; /* black */
+    width: 100%;
+    background: var(--bar);
+    font-size: clamp(16px, 0.6vw + 11px, 24px);
+    z-index: 100;
+}
+
+.menu > ul {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: var(--shell-max);
+    margin: 0 auto;
+    padding: 0 max(0px, calc(clamp(10px, 2.5vw, 40px) - 1.1em));
+    list-style: none;
 }
 
 .menu ul {
-  height: 50px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+    list-style: none;
+    margin: 0;
+    padding: 0;
 }
 
 .menu li {
-  float: left;
-  padding: 0px;
+    position: relative;
 }
 
-/* Top Menu */
-.menu li a {
-  color: white;
-  background: #333; /* black */
-  display: block;
-  font-weight: normal;
-  line-height: 50px;
-  margin: 0px;
-  padding: 0px 25px;
-  text-align: center;
-  text-decoration: none;
+.menu a {
+    display: block;
+    color: #fff;
+    text-decoration: none;
+    padding: 0 1.1em;
+    line-height: 2.8em;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
-/* Selected top menu, 1th submenu */
-.menu li a:hover,
-.menu ul li:hover a {
-  background: red;
-  color: white;
-  text-decoration: none;
+.menu > ul > li > a:hover, .menu > ul > li:hover > a {
+    background: var(--bar-hover);
 }
 
+/* submenus (desktop: on hover) */
 .menu li ul {
-  background: #f9f9f9; /* light gray */
-  display: none;
-  height: auto;
-  padding: 0px;
-  margin: 0px;
-  border: 0px;
-  position: absolute;
-  width: 210px;
-  z-index: 200;
-  box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 15em;
+    background: var(--sub-bg);
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+    padding: 4px 0;
+    z-index: 200;
 }
 
-.menu li:hover ul {
-  display: block;
-
+.menu li ul ul {
+    top: 0;
+    left: 100%;
+    border-radius: 8px;
 }
 
-.menu li li {
-  display: block;
-  float: none;
-  margin: 0px;
-  padding: 0px;
-  width: 210px;
-}
-
-/* 1th menu */
-.menu li:hover li a {
-  background: #f9f9f9; /* light gray */
-  color: #333; /* black */
+.menu li:hover > ul {
+    display: block;
 }
 
 .menu li ul a {
-  display: block;
-  height: 50px;
-/*   font-style: normal; */
-  margin: 0px;
-  padding: 0px 10px 0px 15px;
-  text-align: left;
+    color: var(--sub-text);
+    line-height: 2.4em;
+    padding: 0 2.2em 0 1em;
 }
 
-/* Selected 1th menu */
-.menu li ul a:hover,
-.menu li ul li:hover a {
-  background: red;
-  border: 0px;
-  color: white;
-  text-decoration: none;
-}
-
-.menu p {
-  clear: left;
-}
-
-.menu ul li ul li {
-  position: relative;
-}
-
-.menu ul li ul li ul,
-.menu ul li:hover ul li ul {
-  display: none;
-}
-
-.menu ul li ul li:hover ul {
-  display: block;
-  position: absolute;
-  left: 100%;
-  top: 0;
-}
-
-.menu ul li ul li:hover ul li a {
-  color: #333; /* black */
-  background: #eeeeee; /*light gray */
-}
-
-.menu ul li ul li:hover ul li a:hover {
-  background: red;
-  color: white;
+.menu li ul a:hover, .menu li ul li:hover > a {
+    background: var(--sub-hover);
+    color: var(--bar-hover);
 }
 
 .arrow {
-  border: solid #333; /* black */
-  border-width: 0 3px 3px 0;
-  display: inline-block;
-  padding: 3px;
-  color: white;
-}
-
-.right {
-  -webkit-transform: rotate(-45deg);
-  transform: rotate(-45deg);
-  position: absolute;
-  right: 10px;
-  top: 20px;
-  width:0px;
-  height:0px;
+    display: inline-block;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    padding: 3px;
+    margin-left: 7px;
 }
 
 .down {
-  -webkit-transform: rotate(45deg);
-  transform: rotate(45deg);
-  border-bottom: solid white;
-  border-right: solid white;
-  margin: 0px 0px 2px 5px;
+    transform: rotate(45deg);
+    margin-bottom: 3px;
+}
+
+.right {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-45deg);
+}
+
+/* frame with the pages */
+.iframe {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.footer {
+    flex: none;
+    width: 100%;
+    max-width: var(--shell-max);
+    margin: 0 auto;
+    padding: 2px clamp(10px, 2.5vw, 40px) 4px;
+    font-size: 11px;
+    color: #5f6b7a;
+}
+
+/* phones and tablets in portrait: menu behind the button, submenus open by tap, one below the other */
+@media (max-width: 900px) {
+    .header {
+        padding: 8px 10px;
+        padding-right: 48px;
+        gap: 10px;
+    }
+
+    .header .subtitle {
+        display: none;
+    }
+
+    html.ui .menu-toggle {
+        display: block;
+    }
+
+    .menu {
+        display: none;
+        max-height: 75vh;
+        overflow-y: auto;
+        flex: none;
+    }
+
+    .menu.open {
+        display: block;
+    }
+
+    .menu > ul {
+        display: block;
+        padding: 0;
+    }
+
+    .menu a {
+        line-height: 3em;
+        padding: 0 18px;
+    }
+
+    .menu li:hover > ul {
+        display: none;              /* no hover menus on touch screens */
+    }
+
+    .menu li ul, .menu li ul ul {
+        position: static;
+        min-width: 0;
+        box-shadow: none;
+        border-radius: 0;
+        padding: 0;
+        background: #2f343c;
+    }
+
+    .menu li ul ul {
+        background: #3a404a;
+    }
+
+    .menu li.open > ul {
+        display: block;
+    }
+
+    .menu li ul a {
+        color: #fff;
+        padding-left: 34px;
+    }
+
+    .menu li ul ul a {
+        padding-left: 50px;
+    }
+
+    .menu li ul a:hover, .menu li ul li:hover > a {
+        background: var(--bar-hover);
+        color: #fff;
+    }
+
+    .right {
+        transform: translateY(-50%) rotate(45deg);
+    }
 }

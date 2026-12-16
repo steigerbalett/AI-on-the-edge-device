@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xml:lang="en">
+<html lang="en" xml:lang="en" data-ui-shell>
 <head>
     <script type="text/javascript" src="darkmode.js?v=$COMMIT_HASH"></script>
     <link rel="icon" href="favicon.ico?v=$COMMIT_HASH" type="image/x-icon">
@@ -46,6 +46,44 @@
             });
         }
 
+        /* Small screens: the menu opens with the button, submenus with a tap (no hover on touch screens) */
+        function toggleMenu(open) {
+            var menu = document.getElementById('menu');
+            open = (typeof open === 'boolean') ? open : !menu.classList.contains('open');
+            menu.classList.toggle('open', open);
+            if (open) {
+                resetMenu();
+            }
+            document.getElementById('menu-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (!open) {
+                [].forEach.call(menu.querySelectorAll('li.open'), function (li) { li.classList.remove('open'); });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            [].forEach.call(document.querySelectorAll('#menu li > a'), function (a) {
+                var sub = a.parentNode.querySelector(':scope > ul');
+                a.addEventListener('click', function (e) {
+                    if (sub) {                          // entry with a submenu: open / close it
+                        e.preventDefault();
+                        var li = a.parentNode;
+                        var open = !li.classList.contains('open');
+                        [].forEach.call(li.parentNode.children, function (s) { if (s !== li) s.classList.remove('open'); });
+                        li.classList.toggle('open', open);
+                        resetMenu();
+                    }
+                    else {
+                        toggleMenu(false);              // page chosen: close the menu
+                    }
+                });
+            });
+            document.addEventListener('click', function (e) {
+                if (!e.target.closest('#menu') && !e.target.closest('#menu-toggle')) {
+                    toggleMenu(false);
+                }
+            });
+        });
+
         function resetMenu() {
             [].forEach.call(document.querySelectorAll('.submenu'), function (el) {
                 el.style.visibility = 'visible';
@@ -75,36 +113,35 @@
 <body>
 <div class="main">
 
-<table style="border: none; width:100%">
-    <tr>
-        <td style="padding-right: 10px;"><img style="width:64px; height:64px" src="favicon.ico?v=$COMMIT_HASH"></td>
-        <td><h1 id="id_title"> Digitizer - AI on the edge</h1>
-            <h2>An ESP32 all inclusive neural network recognition system for meter Digitization</h2>
-        </td>
-    </tr>
-</table>
+<header class="header">
+    <img class="logo" src="favicon.ico?v=$COMMIT_HASH" alt="">
+    <div class="titles">
+        <h1 id="id_title">Digitizer - AI on the edge</h1>
+        <div class="subtitle">An ESP32 all inclusive neural network recognition system for meter Digitization</div>
+    </div>
+    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Menu" aria-expanded="false" onclick="toggleMenu()">&#9776;</button>
+</header>
 
-
-<div class="menu" onmouseover="resetMenu()" data-darkmode-keep>
+<nav class="menu" id="menu" onmouseover="resetMenu()" data-darkmode-keep>
   <ul>
     <li><a href="#" onclick="loadPage('overview.html?v=$COMMIT_HASH');">Overview</a></li>
     <li><a>Settings <i class="arrow down"></i></a>
-      <ul class="submenu" style="width: 260px">
-        <li style="width: 260px"><a href="#" onclick="loadPage('prevalue_set.html?v=$COMMIT_HASH');">Set "Previous Value"</a></li>
-        <li style="width: 260px"><a>References <i class="arrow right"></i></a>
-            <ul style="width: 350px">
-                <li style="width: 350px"><a href="#" onclick="loadPage('edit_reference.html?v=$COMMIT_HASH');">Reference Image and Camera Settings</a></li>
-                <li style="width: 350px"><a href="#" onclick="loadPage('edit_alignment.html?v=$COMMIT_HASH');">Alignment Markers</a></li>
+      <ul class="submenu">
+        <li><a href="#" onclick="loadPage('prevalue_set.html?v=$COMMIT_HASH');">Set "Previous Value"</a></li>
+        <li><a>References <i class="arrow right"></i></a>
+            <ul>
+                <li><a href="#" onclick="loadPage('edit_reference.html?v=$COMMIT_HASH');">Reference Image and Camera Settings</a></li>
+                <li><a href="#" onclick="loadPage('edit_alignment.html?v=$COMMIT_HASH');">Alignment Markers</a></li>
             </ul>
         </li>
-        <li style="width: 260px"><a>Regions of Interest (ROIs)<i class="arrow right"></i></a>
+        <li><a>Regions of Interest (ROIs)<i class="arrow right"></i></a>
             <ul>
                 <li><a href="#" onclick="loadPage('edit_digits.html?v=$COMMIT_HASH');">Digit ROI</a></li>
                 <li><a href="#" onclick="loadPage('edit_analog.html?v=$COMMIT_HASH');">Analog ROI</a></li>
                 <li><a href="#" onclick="loadPage('edit_leakstar.html?v=$COMMIT_HASH');">Leak Star ROI</a></li>
             </ul>
         </li>
-        <li style="width: 260px"><a href="#" onclick="loadPage('edit_config.html?v=$COMMIT_HASH');">Configuration</a></li>
+        <li><a href="#" onclick="loadPage('edit_config.html?v=$COMMIT_HASH');">Configuration</a></li>
       </ul>
 
 
@@ -139,19 +176,19 @@
         </ul>
     </li>
     <li id="ManualControl"><a>Manual Control <i class="arrow down"></i></a>
-        <ul class="submenu" style="width: 300px">
+        <ul class="submenu">
             <li><a href="#" onclick="flow_pause()">Pause after current round</a></li>
             <li><a href="#" onclick="flow_resume()">Resume automatic flow</a></li>
             <li><a href="#" onclick="flow_start()">Start one round now</a></li>
-            <li id="HASendDiscovery" style="width: 300px; display:none;"><a href="#" onclick="HA_send_discovery()">Resend Homeassistant Discovery</a></li>
+            <li id="HASendDiscovery" style="display:none;"><a href="#" onclick="HA_send_discovery()">Resend Homeassistant Discovery</a></li>
         </ul>
     </li>
   </ul>
-</div>
+</nav>
 
 <iframe title="maincontent" name="maincontent" class="iframe" id="maincontent"></iframe>
 
-<span id="Version" style="font-size: 10px; margin-top: -5px;padding-left: 10px;">Loading version...</span>
+<footer class="footer"><span id="Version">Loading version...</span></footer>
 
 
 <script type="text/javascript">

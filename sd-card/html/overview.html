@@ -6,149 +6,115 @@
 <meta charset="UTF-8" />
 
 <style>
-.tg  {
-	border-collapse:collapse;
-	border-spacing:0;
-	width:100%;
-	min-width:600px;
-	height:100%;
-	color:darkslategray;
-	}
+    html.ui body { max-width: 1800px; }
 
-.tg th{
-	min-width:325px;
-	width:325px;
-	height:20px;
-	font-size:18px;
-	text-align:left;
-	font-weight:bold;
-	padding:5px 10px 5px 10px;
-	overflow:hidden;
-	word-break:normal;
-	background-color:lightgrey;
-	}
+/* Overview: values as cards on the left, the meter (or camera image) on the right; one column on phones */
+.ov {
+	display: grid;
+	grid-template-columns: minmax(260px, 1fr) minmax(0, 2.2fr);
+	gap: clamp(12px, 2vw, 28px);
+	align-items: start;
+	color: #24313d;
+}
 
-.tg td{
-	font-size:15px;
-	padding:5px 10px 5px 10px;
-	overflow:hidden;
-	word-break:normal;
-	}
+.ov-values {
+	display: grid;
+	gap: 10px;
+}
 
-.tg .tg-1{
-	font-size:15px;
-	vertical-align: top;
-	font-family:Arial, Helvetica, sans-serif !important;
-	}
+.card {
+	background: #fff;
+	border: 1px solid #dde2e8;
+	border-radius: 10px;
+	overflow: hidden;
+}
 
-.tg .tg-2{
-	height:52px;
-	font-size:15px;
-	padding:3px 0px 3px 10px;
-	vertical-align:middle;
-	font-family:Arial, Helvetica, sans-serif !important;
-	}
+.card-title {
+	background: #eef1f4;
+	padding: 6px 12px;
+	font-size: 0.95rem;
+	font-weight: 600;
+	color: #3b4a58;
+}
 
-.tg .tg-3{
-	height:45px;
-	font-size:15px;
-	padding:3px 10px 3px 10px;
-	vertical-align:middle;
-	font-family:Arial, Helvetica, sans-serif !important;
-	}
+.card-body {
+	padding: 8px 12px;
+	font-size: 0.95rem;
+	min-height: 2.2em;
+	overflow-x: auto;
+	word-break: break-word;
+}
 
-.tg .tg-4{
-	height:fit-content;
-	font-size:15px;
-	padding:5px 10px 5px 10px;
-	vertical-align:text-top;
-	font-family:Arial, Helvetica, sans-serif !important;
+.ov-meter {
+	order: 2;
+	position: sticky;
+	top: 8px;
+	min-width: 0;
+}
+
+#viewswitch {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+	padding-bottom: 8px;
+}
+
+#meterstate {
+	font-size: 0.8rem;
+	color: gray;
+}
+
+@media (max-width: 760px) {
+	.ov {
+		grid-template-columns: 1fr;
 	}
+	.ov-meter {
+		position: static;
+		order: 0;               /* meter first, the values below */
+	}
+}
 </style>
 
 </head>
 
-<body style="font-family: arial">
+<body>
 
-	<table class="tg">
-		<tr>
-			<th class="th">Value</th>
-			<td class="tg-1" rowspan="15">
-				<div id="viewswitch" style="padding-left: 5px; padding-bottom: 5px;">
-					<label><input type="radio" name="view" value="meter" onchange="SetView(this.value)"> Meter</label>
-					<label style="padding-left: 10px;"><input type="radio" name="view" value="image" onchange="SetView(this.value)"> Camera image</label>
-					<span id="meterstate" style="padding-left: 10px; font-size: 13px; color: gray;"></span>
+	<div class="ov">
+		<section class="ov-meter">
+			<div id="viewswitch">
+				<label><input type="radio" name="view" value="meter" onchange="SetView(this.value)"> Meter</label>
+				<label><input type="radio" name="view" value="image" onchange="SetView(this.value)"> Camera image</label>
+				<span id="meterstate"></span>
+			</div>
+			<div id="meter" data-darkmode-keep style="display:none; max-width: 100%;"></div>
+			<div id="fastpreview" style="display:none; padding-bottom: 5px;">
+				<button id="fastpreviewbutton" onclick="RequestFastPreview()">Load image</button>
+				<span id="fastpreviewstate" style="padding-left: 10px;"></span>
+			</div>
+			<img style="max-width:100%; width:100%; height:auto; border-radius: 10px;" id="img" src="">
+		</section>
+
+		<section class="ov-values">
+			<div class="card"><div class="card-title">Value</div><div class="card-body" id="value"></div></div>
+			<div class="card"><div class="card-title">Previous Value</div><div class="card-body" id="prevalue"></div></div>
+			<div class="card"><div class="card-title">Raw Value</div><div class="card-body" id="raw"></div></div>
+			<div class="card"><div class="card-title">Value Status</div><div class="card-body" id="error"></div></div>
+			<div class="card" id="leakrow1" style="display:none"><div class="card-title">Leak Detection</div>
+				<div class="card-body" id="leakrow2" style="display:none"><div id="leak"></div></div></div>
+			<div class="card"><div class="card-title">Process State</div><div class="card-body" id="statusflow"></div></div>
+			<div class="card"><div class="card-title">System Info</div>
+				<div class="card-body">
+					<div id="sntp_date"></div>
+					<div id="timestamp"></div>
+					<div id="cputemp"></div>
+					<div id="rssi"></div>
+					<div><span id="uptime"></span> <span id="round"></span></div>
+					<div id="roundtime"></div>
 				</div>
-				<div id="meter" data-darkmode-keep style="display:none; padding-left: 5px; max-width: 100%;"></div>
-				<div id="fastpreview" style="display:none; padding-left: 5px; padding-bottom: 5px;">
-					<button id="fastpreviewbutton" onclick="RequestFastPreview()">Load image</button>
-					<span id="fastpreviewstate" style="padding-left: 10px;"></span>
-				</div>
-				<img style="padding-left: 5px; padding-top: 0px; max-width:100%; width:100%; height:auto;" id="img" src="">
-			</td>
-		</tr>
-		<tr>
-			<td class="tg-2">
-				<div id="value"></div>
-			</td>
-		</tr>
-		<tr>
-			<th class="th">Previous Value</th>
-		</tr>
-		<tr>
-			<td class="tg-2">
-				<div id="prevalue"></div>
-			</td>
-		</tr>
-		<tr>
-			<th class="th">Raw Value</th>
-		</tr>
-		<tr>
-			<td class="tg-2">
-				<div id="raw"></div>
-			</td>
-		</tr>
-		<tr>
-			<th class="th">Value Status</th>
-		</tr>
-		<tr>
-			<td class="tg-2">
-				<div id="error"></div>
-			</td>
-		</tr>
-		<tr id="leakrow1" style="display:none">
-			<th class="th">Leak Detection</th>
-		</tr>
-		<tr id="leakrow2" style="display:none">
-			<td class="tg-2">
-				<div id="leak"></div>
-			</td>
-		</tr>
-		<tr>
-			<th class="th">Process State</th>
-		</tr>
-		<tr>
-			<td class="tg-3">
-				<div id="statusflow" ></div>
-			</td>
-		</tr>
-		<tr>
-			<th class="th">System Info</th>
-		</tr>
-		<tr>
-			<td class="tg-4">
-				<div id="sntp_date" ></div>
-				<div id="timestamp" ></div>
-				<div id="cputemp" ></div>
-				<div id="rssi" ></div>
-				<div>
-					<span id="uptime" ></span>
-					<span id="round" ></span>
-				</div>
-				<div id="roundtime" ></div>
-			</td>
-		</tr>
-	</table>
+			</div>
+		</section>
+	</div>
 
 	<script type="text/javascript" src="jquery.min.js?v=$COMMIT_HASH"></script>
 	<script type="text/javascript" src="common.js?v=$COMMIT_HASH"></script>
