@@ -9,8 +9,9 @@ shortens a round a lot. If no ROI changed, the model is not even loaded.
   changes its exposure from round to round), its pixels deviate on average by at most 4 (of 255)
   and at most 1.5 % of the pixels deviate by more than 40. A moving drum or pointer changes a band of pixels strongly and is
   always evaluated again.
-- Chain rule: the last ROI of a number moves first. If it did not change, the ROIs before it (coarser digits or pointers)
-  did not change either: they keep their result without being compared (`chain` in the log).
+- Chain rule: a ROI only moves when the ROI behind it (finer digit or pointer) moved. The ROIs are compared from the last
+  one forward, the next one only if the one behind it changed. The first unchanged ROI ends the comparison: the ROIs before
+  it keep their result without being compared (`chain` in the log).
 - Every 10th round all ROIs are evaluated again (`full` in the log), and a ROI is always evaluated again after an unusable
   result (`N`, rejected). A wrongly reused ROI is therefore corrected after at most 9 rounds.
 - Covered pointers (ROI option "Pointer covered") are never evaluated, their value is calculated from the next higher pointer.

@@ -889,8 +889,9 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
     }
 
     // Skip unchanged ROIs: decide before the model is loaded, so a round without changes needs no network at all.
-    // Chain rule: the last ROI of a number moves first. If it did not change, the ROIs before it (coarser digits or
-    // pointers) did not change either and keep their result without comparing. Every ROI_SKIP_MAX_REUSE + 1 rounds
+    // Chain rule, from the back: a ROI only moves when the ROI behind it (finer digit or pointer) moved. So the ROIs are
+    // compared from the last one forward; the first unchanged ROI ends the comparison, the ROIs before it keep their
+    // result without comparing. Every ROI_SKIP_MAX_REUSE + 1 rounds
     // all ROIs are evaluated again.
     int roiTotal = 0, roiReused = 0;
     roiDiffs = "";
@@ -906,8 +907,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
     }
     for (general *sequence : GENERAL) {
         std::vector<std::string> diffs(sequence->ROI.size());
-        bool lastSeen = false;          // the last evaluated ROI of this number was handled
-        bool chain = false;             // the last ROI is unchanged: the ROIs before it are unchanged as well
+        bool chain = false;             // a ROI behind is unchanged: the ROIs before it are unchanged as well
         for (int k = (int)sequence->ROI.size() - 1; k >= 0; --k) {
             roi *r = sequence->ROI[k];
             ++roiTotal;
@@ -923,8 +923,6 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                 diffs[k] = "off";
                 continue;
             }
-            bool isLast = !lastSeen;
-            lastSeen = true;
             CImageBasis *img = r->image;
             if (img == NULL || img->rgb_image == NULL || !skipUnchanged) {
                 continue;
@@ -958,7 +956,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                 r->reuse = true;
                 ++r->reuseRounds;
                 ++roiReused;
-                chain = isLast;
+                chain = true;
             }
         }
         for (const std::string &d : diffs) {
