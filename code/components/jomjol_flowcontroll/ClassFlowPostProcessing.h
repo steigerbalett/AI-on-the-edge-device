@@ -53,6 +53,7 @@ protected:
     void handleDigitToDigitTransitionStart(string _decsep, string _value);
     void handleAllowNegativeRate(string _decsep, string _value);
     void handleIgnoreLeadingNaN(string _decsep, string _value);
+    double AllowedDelta(NumberPost *_number, double _minutes);
     void handleContinuousLastDigit(string _decsep, string _value);
     void handleChangeRateThreshold(string _decsep, string _value);
     void handlecheckDigitIncreaseConsistency(std::string _decsep, std::string _value);

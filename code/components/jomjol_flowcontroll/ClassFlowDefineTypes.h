@@ -7,6 +7,7 @@
 
 #include <vector>
 #include <stdint.h>
+#include "ValueGuard.h"
 
 /**
  * Properties of one ROI
@@ -112,6 +113,8 @@ struct NumberPost {
     string leakSourceName;          // state: ROI used (for log and web UI)
     float unusedOffset = 0;         // state: average difference (digits) between estimate and followed digit of a pointer not used for the value
     bool unusedOffsetWarned = false;    // state: warning about unusedOffset logged
+    bool UseValueGuard;         // setting <NUMBER>.ValueGuard: large steps must be confirmed, a taken-over misreading is rolled back
+    ValueGuard valueGuard;      // state of the value guard
     // Leak star ROI (<NUMBER>.LeakStar = x y dx dy): own area of the aligned image only for the leak detection, e.g. the
     // turning star of a water meter. No neural network, no value; its image is compared with the previous round.
     int LeakStarX = 0, LeakStarY = 0, LeakStarDX = 0, LeakStarDY = 0;   // setting, LeakStarDX = 0: no star ROI

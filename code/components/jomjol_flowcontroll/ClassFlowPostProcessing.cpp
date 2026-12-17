@@ -141,6 +141,7 @@ bool ClassFlowPostProcessing::SetPreValue(double _newvalue, string _numbers, boo
 
             NUMBERS[j]->ReturnPreValue = std::to_string(NUMBERS[j]->PreValue);
             NUMBERS[j]->PreValueOkay = true;
+            NUMBERS[j]->valueGuard.reset();     // value set from outside: forget held steps and jumps
 
             if (_extern) {
                 time(&(NUMBERS[j]->timeStampLastPreValue));
@@ -665,6 +666,7 @@ void ClassFlowPostProcessing::handlecheckDigitIncreaseConsistency(std::string _d
 void ClassFlowPostProcessing::SetNumberParameterDefaults(NumberPost *_number) {
     _number->AllowNegativeRates = false;
     _number->IgnoreLeadingNaN = false;
+    _number->UseValueGuard = true;
     _number->MaxRateValue = 0.05;
     _number->MaxRateType = RateChange; // per minute: does not grow with the interval, after outages or rejected rounds
     _number->useMaxRateValue = false;
@@ -1148,6 +1150,15 @@ void ClassFlowPostProcessing::ParseParameterLines(FILE* pfile, string& aktparamg
             handleContinuousLastDigit(splitted[0], splitted[1]);
         }
 
+        if ((toUpper(_param) == "VALUEGUARD") && (splitted.size() > 1)) {
+            std::string name = splitted[0].find('.') != std::string::npos ? splitted[0].substr(0, splitted[0].find('.')) : "default";
+            for (NumberPost *number : NUMBERS) {
+                if (name == "default" || number->name == name) {
+                    number->UseValueGuard = alphanumericToBoolean(splitted[1]);
+                }
+            }
+        }
+
         if (toUpper(_param) == "LEAKSTAR") {
             if (splitted.size() > 4) {
                 handleLeakStar(splitted[0], splitted);
@@ -1554,6 +1565,7 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
             CorrectTransition(j, rawBeforeShift, minutesSincePre, expected);
         }
 
+        bool valueGuardRollback = false;
         if (PreValueUse && NUMBERS[j]->PreValueOkay) {
             if ((NUMBERS[j]->Nachkomma > 0) && (NUMBERS[j]->ChangeRateThreshold > 0)) {
                 double _difference1 = (NUMBERS[j]->PreValue - (NUMBERS[j]->ChangeRateThreshold / pow(10, NUMBERS[j]->Nachkomma)));
@@ -1576,6 +1588,16 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                                                     + ", preToll=" + std::to_string(NUMBERS[j]->PreValue - (2 / pow(10, NUMBERS[j]->Nachkomma))));
                     } 
 
+                    if (NUMBERS[j]->UseValueGuard && NUMBERS[j]->valueGuard.checkNegative(NUMBERS[j]->Value, AllowedDelta(NUMBERS[j], LastPreValueTimeDifference / 60))) {
+                        // Value guard: the readings stay consistently below a large step taken over before -> that step was the misreading
+                        LogFile.WriteToFile(ESP_LOG_WARN, TAG, NUMBERS[j]->name + ": Value guard: previous value " +
+                                            RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " was a misreading, corrected to " +
+                                            RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma));
+                        valueGuardRollback = true;
+                    }
+                }
+
+                if (!valueGuardRollback && (NUMBERS[j]->Value < NUMBERS[j]->PreValue)) {
                     NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Neg. Rate - Read: " + zwvalue + " - Raw: " + NUMBERS[j]->ReturnRawValue + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " "; 
                     NUMBERS[j]->Value = NUMBERS[j]->PreValue;
                     NUMBERS[j]->ReturnValue = "";
@@ -1598,7 +1620,7 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
             NUMBERS[j]->FlowRateAct = (NUMBERS[j]->Value - NUMBERS[j]->PreValue) / LastPreValueTimeDifference;
             NUMBERS[j]->ReturnRateValue =  to_string(NUMBERS[j]->FlowRateAct);
 
-            if ((NUMBERS[j]->useMaxRateValue) && (NUMBERS[j]->Value != NUMBERS[j]->PreValue)) {
+            if ((NUMBERS[j]->useMaxRateValue) && !valueGuardRollback && (NUMBERS[j]->Value != NUMBERS[j]->PreValue)) {
                 double _ratedifference;
 					
                 if (NUMBERS[j]->MaxRateType == RateChange) {
@@ -1630,6 +1652,39 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
         #ifdef SERIAL_DEBUG
            ESP_LOGD(TAG, "After MaxRateCheck: Value %f", NUMBERS[j]->Value);
         #endif
+
+            if (valueGuardRollback) {
+                NUMBERS[j]->FlowRateAct = 0;
+                NUMBERS[j]->ReturnRateValue = to_string(0.0);
+            }
+            else if (NUMBERS[j]->UseValueGuard) {
+                // Value guard: a step much larger than the recent flow must be confirmed by the following readings
+                ValueGuard::Result guard = NUMBERS[j]->valueGuard.checkAccepted(NUMBERS[j]->Value, NUMBERS[j]->PreValue,
+                                                                                 AllowedDelta(NUMBERS[j], LastPreValueTimeDifference),
+                                                                                 LastPreValueTimeDifference);
+                if (guard == ValueGuard::HOLD_NEW || guard == ValueGuard::HOLD_PENDING) {
+                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Large step held, awaiting confirmation - Read: " +
+                                                   RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma) + " - Pre: " +
+                                                   RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
+                    NUMBERS[j]->Value = NUMBERS[j]->PreValue;
+                    NUMBERS[j]->ReturnValue = "";
+                    NUMBERS[j]->ReturnRateValue = "";
+                    NUMBERS[j]->timeStampLastValue = imagetime;
+
+                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
+                                 ", ROIs: " + RoiFloatsText(j);
+                    LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
+                    WriteDataLog(j);
+                    continue;
+                }
+                if (guard == ValueGuard::ACCEPT_AFTER_CONFIRM) {
+                    LogFile.WriteToFile(ESP_LOG_WARN, TAG, NUMBERS[j]->name + ": Value guard: large step confirmed by the following readings: " +
+                                        RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " -> " + RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma));
+                }
+                else if (guard == ValueGuard::ACCEPT_OUTLIER_DISCARDED) {
+                    LogFile.WriteToFile(ESP_LOG_INFO, TAG, NUMBERS[j]->name + ": Value guard: held large step was a misreading, discarded");
+                }
+            }
         }
         
         NUMBERS[j]->ReturnChangeAbsolute = RundeOutput(NUMBERS[j]->Value - NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
@@ -1672,6 +1727,17 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
 
     SavePreValue();
     return true;
+}
+
+/* Largest increase since the previous value that the max. rate check allows (0 = no max. rate check: value guard inactive) */
+double ClassFlowPostProcessing::AllowedDelta(NumberPost *_number, double _minutes) {
+    if (!_number->useMaxRateValue) {
+        return 0;
+    }
+    if (_number->MaxRateType == RateChange) {
+        return fabs((double)_number->MaxRateValue) * std::max(_minutes, 0.0);
+    }
+    return fabs((double)_number->MaxRateValue);
 }
 
 void ClassFlowPostProcessing::WriteDataLog(int _index) {

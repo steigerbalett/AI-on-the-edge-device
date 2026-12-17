@@ -21,6 +21,7 @@
 #include "components/jomjol-flowcontroll/test_getReadoutRawString.cpp"
 #include "components/jomjol-flowcontroll/test_cnnflowcontroll.cpp"
 #include "components/jomjol-flowcontroll/test_clock_round_scheduler.cpp"
+#include "components/jomjol-flowcontroll/test_value_guard.cpp"
 #include "components/openmetrics/test_openmetrics.cpp"
 #include "components/jomjol_mqtt/test_server_mqtt.cpp"
 
@@ -175,6 +176,7 @@ extern "C" void app_main()
     RUN_TEST(test_getReadoutRawString);
     RUN_TEST(test_openmetrics);
     RUN_TEST(test_clock_round_scheduler);
+    RUN_TEST(test_value_guard);
     RUN_TEST(test_mqtt);
   
   UNITY_END();
