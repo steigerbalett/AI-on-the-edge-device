@@ -1,5 +1,7 @@
 #include "MainFlowControl.h"
 #include "FlowFastMode.h"
+#include "ClockRoundScheduler.h"
+#include <sys/time.h>
 #include <new>
 
 #include <string>
@@ -1792,6 +1794,49 @@ esp_err_t handler_reload_config(httpd_req_t *req)
     return httpd_resp_send(req, json.c_str(), json.length());
 }
 
+/*
+ * Start of the next round (esp_timer time in us).
+ * SynchronizeToClock (default): at the next multiple of the interval on the clock, e.g. every minute at hh:mm:00.
+ * Without a valid time (no NTP yet) or with SynchronizeToClock = false: Interval after the start of the last round.
+ */
+static int64_t NextRoundStartUs(int64_t roundStartUs, int64_t roundDurationMs)
+{
+    static int lastMode = -1;
+    int64_t nowUs = esp_timer_get_time();
+    int mode = 0;
+    int64_t startUs = roundStartUs + (int64_t)auto_interval * 1000;
+
+    if (flowctrl.getSynchronizeToClock() && getTimeIsSet() && auto_interval > 0) {
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        int64_t nowMs = (int64_t)tv.tv_sec * 1000 + tv.tv_usec / 1000;
+        int64_t nextMs = ClockRoundNextStartMs(nowMs, auto_interval, (int64_t)flowctrl.getTimeOffsetSeconds() * 1000);
+        startUs = nowUs + (nextMs - nowMs) * 1000;
+        mode = 1;
+    }
+    else if (flowctrl.getSynchronizeToClock()) {
+        mode = 2;
+    }
+
+    if (mode != lastMode) {
+        lastMode = mode;
+        if (mode == 1) {
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Rounds synchronized to the clock: every " + std::to_string(auto_interval / 1000.0f) +
+                                " s, offset " + std::to_string(flowctrl.getTimeOffsetSeconds()) + " s");
+        }
+        else if (mode == 2) {
+            LogFile.WriteToFile(ESP_LOG_WARN, TAG, "SynchronizeToClock: time not set yet, rounds use the interval after the last start");
+        }
+        else {
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Rounds every " + std::to_string(auto_interval / 1000.0f) + " s after the last start");
+        }
+    }
+    if (mode == 1 && roundDurationMs > auto_interval) {
+        LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "Round took longer than the interval, missed clock slot skipped");
+    }
+    return startUs;
+}
+
 void task_autodoFlow(void *pvParameter)
 {
     int64_t fr_start, fr_delta_ms;
@@ -1930,11 +1975,11 @@ void task_autodoFlow(void *pvParameter)
             // Continuous: next picture right away, only give the web server and MQTT a moment
             vTaskDelay(pdMS_TO_TICKS(50));
         }
-        else if (auto_interval > fr_delta_ms)
+        else if (int64_t waitUntilUs = NextRoundStartUs(fr_start, fr_delta_ms); waitUntilUs > esp_timer_get_time())
         {
-            ESP_LOGD(TAG, "Autoflow: sleep for: %ldms", (long)(auto_interval - fr_delta_ms));
+            ESP_LOGD(TAG, "Autoflow: sleep for: %ldms", (long)((waitUntilUs - esp_timer_get_time()) / 1000));
             // wait in steps, so that settings saved in the web interface are applied right away (interval included)
-            while ((esp_timer_get_time() - fr_start) / 1000 < auto_interval)
+            while (esp_timer_get_time() < waitUntilUs)
             {
                 int64_t sliceStart = esp_timer_get_time();
                 vTaskDelay(pdMS_TO_TICKS(100));
@@ -1949,6 +1994,7 @@ void task_autodoFlow(void *pvParameter)
                     {
                         break;
                     }
+                    waitUntilUs = NextRoundStartUs(fr_start, (esp_timer_get_time() - fr_start) / 1000);   // interval or clock setting changed
                 }
                 if (IsFlowPauseRequested())
                 {

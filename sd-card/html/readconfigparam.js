@@ -265,6 +265,8 @@ function ParseConfig() {
     param[catname] = new Object();
     //ParamAddValue(param, catname, "AutoStart");
     ParamAddValue(param, catname, "Interval");
+    ParamAddValue(param, catname, "SynchronizeToClock", 1, false, "true");
+    ParamAddValue(param, catname, "TimeOffsetSeconds", 1, false, "0");
     ParamAddValue(param, catname, "FastMode", 1, false, "false");
     ParamAddValue(param, catname, "Continuous", 1, false, "false");
 

@@ -9,6 +9,7 @@
 #include "freertos/task.h"
 
 #include <sys/stat.h>
+#include <cmath>
 #include <new>
 
 #ifdef __cplusplus
@@ -252,6 +253,8 @@ void ClassFlowControll::SetInitialParameter(void)
     AutoStart = true;
     SetupModeActive = false;
     AutoInterval = 0.5;
+    SynchronizeToClock = true;
+    TimeOffsetSeconds = 0;
     g_flowFastMode = false;
     g_flowContinuous = false;
     flowdigit = NULL;
@@ -277,7 +280,8 @@ bool ClassFlowControll::getIsAutoStart(void)
 
 void ClassFlowControll::setAutoStartInterval(long &_interval)
 {
-    _interval = AutoInterval * 60 * 1000; // AutoInterval: minutes -> ms
+    // AutoInterval: minutes -> ms, rounded (the web page stores seconds as 0.333333 minutes, clock slots need exactly 20000 ms)
+    _interval = lround(AutoInterval * 60.0 * 1000.0);
 }
 
 ClassFlow* ClassFlowControll::CreateClassFlow(std::string _type)
@@ -577,6 +581,8 @@ void ClassFlowControll::ReloadConfig(std::string &_state, std::string &_sections
             if (section == "[AUTOTIMER]") {
                 g_flowFastMode = false;         // a removed or disabled entry means the default
                 g_flowContinuous = false;
+                SynchronizeToClock = true;
+                TimeOffsetSeconds = 0;
             }
             ok = ReadParameter(f, line);
         }
@@ -834,6 +840,20 @@ bool ClassFlowControll::ReadParameter(FILE* pfile, string& aktparamgraph)
         if ((toUpper(splitted[0]) == "INTERVAL") && (splitted.size() > 1)) {
             if (isStringNumeric(splitted[1])) {
                 AutoInterval = std::stof(splitted[1]);
+            }
+        }
+
+        if ((toUpper(splitted[0]) == "SYNCHRONIZETOCLOCK") && (splitted.size() > 1)) {
+            SynchronizeToClock = alphanumericToBoolean(splitted[1]);
+        }
+
+        if ((toUpper(splitted[0]) == "TIMEOFFSETSECONDS") && (splitted.size() > 1)) {
+            if (isStringNumeric(splitted[1]) && std::stoi(splitted[1]) >= 0) {
+                TimeOffsetSeconds = std::stoi(splitted[1]);
+            }
+            else {
+                TimeOffsetSeconds = 0;
+                LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Invalid TimeOffsetSeconds, using 0");
             }
         }
 

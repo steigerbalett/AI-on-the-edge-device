@@ -1843,10 +1843,35 @@
                 <class id="AutoTimer_Interval_text" style="color:black;">Round Interval</class>
             </td>
             <td>
-                <input required type="number" id="AutoTimer_Interval_value1" size="13" min="0.1" step="any"
-                    oninput="(!validity.rangeUnderflow||(value=0.1));">Minutes
+                <input type="hidden" id="AutoTimer_Interval_value1">
+                <input required type="number" id="AutoTimer_IntervalSeconds" size="13" min="6" step="1"
+                    oninput="(!validity.rangeUnderflow||(value=6));">Seconds
             </td>
             <td>$TOOLTIP_AutoTimer_Interval</td>
+        </tr>
+
+        <tr>
+            <td class="indent1">
+                <label><class id="AutoTimer_SynchronizeToClock_text" style="color:black;">Synchronize To Clock</class></label>
+            </td>
+            <td>
+                <select id="AutoTimer_SynchronizeToClock_value1">
+                    <option value="true" selected>on the clock, e.g. hh:mm:00 (true)</option>
+                    <option value="false">every interval after the last start (false)</option>
+                </select>
+            </td>
+            <td>$TOOLTIP_AutoTimer_SynchronizeToClock</td>
+        </tr>
+
+        <tr class="expert" unused_id="AutoTimer_TimeOffsetSeconds_ex3">
+            <td class="indent1">
+                <label><class id="AutoTimer_TimeOffsetSeconds_text" style="color:black;">Time Offset</class></label>
+            </td>
+            <td>
+                <input required type="number" id="AutoTimer_TimeOffsetSeconds_value1" size="13" min="0" step="1"
+                    oninput="(!validity.rangeUnderflow||(value=0));">Seconds
+            </td>
+            <td>$TOOLTIP_AutoTimer_TimeOffsetSeconds</td>
         </tr>
 
         <tr>
@@ -2395,6 +2420,11 @@ async function UpdateInput() {
 
     //WriteParameter(param, category, "AutoTimer", "AutoStart", false);
     WriteParameter(param, category, "AutoTimer", "Interval", false);
+    // config.ini keeps the interval in minutes (compatible), the page shows seconds
+    document.getElementById("AutoTimer_IntervalSeconds").value =
+        Math.round(parseFloat(document.getElementById("AutoTimer_Interval_value1").value || "0.5") * 60 * 1000) / 1000;
+    WriteParameter(param, category, "AutoTimer", "SynchronizeToClock", false);
+    WriteParameter(param, category, "AutoTimer", "TimeOffsetSeconds", false);
     WriteParameter(param, category, "AutoTimer", "FastMode", false);
     WriteParameter(param, category, "AutoTimer", "Continuous", false);
 
@@ -2589,7 +2619,14 @@ function ReadParameterAll() {
     param["GPIO"]["LEDColor"]["found"] = true;
 
     //ReadParameter(param, "AutoTimer", "AutoStart", false);
+    let intervalSeconds = parseFloat(document.getElementById("AutoTimer_IntervalSeconds").value);
+    if (!(intervalSeconds > 0)) {
+        intervalSeconds = 30;
+    }
+    document.getElementById("AutoTimer_Interval_value1").value = parseFloat((intervalSeconds / 60).toFixed(6));
     ReadParameter(param, "AutoTimer", "Interval", false);
+    ReadParameter(param, "AutoTimer", "SynchronizeToClock", false);
+    ReadParameter(param, "AutoTimer", "TimeOffsetSeconds", false);
     ReadParameter(param, "AutoTimer", "FastMode", false);
     ReadParameter(param, "AutoTimer", "Continuous", false);
 
