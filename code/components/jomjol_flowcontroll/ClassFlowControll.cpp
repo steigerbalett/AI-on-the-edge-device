@@ -10,6 +10,7 @@
 
 #include <sys/stat.h>
 #include <cmath>
+#include "ReadingDiagnostics.h"
 #include <new>
 
 #ifdef __cplusplus
@@ -578,6 +579,9 @@ void ClassFlowControll::ReloadConfig(std::string &_state, std::string &_sections
             }
         }
         else {
+            if (section == "[DEBUG]") {
+                ReadingDiagnostics::setEnabled(false);   // a removed entry means the default
+            }
             if (section == "[AUTOTIMER]") {
                 g_flowFastMode = false;         // a removed or disabled entry means the default
                 g_flowContinuous = false;
@@ -708,6 +712,7 @@ bool ClassFlowControll::doFlow(string time)
     }
 
     lastRoundMs = (int)((esp_timer_get_time() - roundStartUs) / 1000);
+    ReadingDiagnostics::finishRound(*this, flowalignment, flowdigit, flowanalog);    // only with [Debug] SaveRejectedReadings
     LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Round timing: total " + to_string(lastRoundMs) + " ms (" + roundSteps + ")");
 
     zw_time = getCurrentTimeString("%H:%M:%S");
@@ -841,6 +846,10 @@ bool ClassFlowControll::ReadParameter(FILE* pfile, string& aktparamgraph)
             if (isStringNumeric(splitted[1])) {
                 AutoInterval = std::stof(splitted[1]);
             }
+        }
+
+        if ((toUpper(splitted[0]) == "SAVEREJECTEDREADINGS") && (splitted.size() > 1)) {
+            ReadingDiagnostics::setEnabled(alphanumericToBoolean(splitted[1]));
         }
 
         if ((toUpper(splitted[0]) == "SYNCHRONIZETOCLOCK") && (splitted.size() > 1)) {

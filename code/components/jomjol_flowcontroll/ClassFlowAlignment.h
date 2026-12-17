@@ -63,6 +63,19 @@ public:
     ~ClassFlowAlignment() override;
 
     CAlignAndCutImage *GetAlignAndCutImage() { return AlignAndCutImage; };
+    // rotation and found marker positions of the last round (page "Rejected Readings")
+    std::string getDiagnosticsJson() {
+        std::string json = "{\"rotation\":" + std::to_string(initialrotate) + ",\"flip\":" + (initialflip ? "true" : "false") +
+                           ",\"algorithm\":" + std::to_string(References[0].alignment_algo) + ",\"references\":[";
+        for (int i = 0; i < 2 && i < anz_ref; ++i) {
+            json += std::string(i ? "," : "") + "{\"target_x\":" + std::to_string(References[i].target_x) +
+                    ",\"target_y\":" + std::to_string(References[i].target_y) +
+                    ",\"found_x\":" + std::to_string(References[i].found_x) +
+                    ",\"found_y\":" + std::to_string(References[i].found_y) +
+                    ",\"sad\":" + std::to_string(References[i].fastalg_SAD) + "}";
+        }
+        return json + "]}";
+    }
 
     void DrawRef(CImageBasis *_zw);
 

@@ -286,6 +286,7 @@ function ParseConfig() {
     param[catname] = new Object();
     ParamAddValue(param, catname, "LogLevel");
     ParamAddValue(param, catname, "LogfilesRetention");
+    ParamAddValue(param, catname, "SaveRejectedReadings", 1, false, "false");
 
     var catname = "System";
     category[catname] = new Object();
