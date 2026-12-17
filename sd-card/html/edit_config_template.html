@@ -780,29 +780,17 @@
             <td>$TOOLTIP_Digits_Model</td>
         </tr>
 
-        <tr class="DigitItem expert" unused_id="Digits_SkipUnchangedROIs_ex3">
+        <tr class="DigitItem">
             <td class="indent1">
-                <label><class id="Digits_SkipUnchangedROIs_text" style="color:black;">Skip unchanged ROIs (beta)</class></label>
+                <label><class id="Digits_SkipUnchangedROIs_text" style="color:black;">Skip unchanged ROIs</class></label>
             </td>
             <td>
                 <select id="Digits_SkipUnchangedROIs_value1">
-                    <option value="true">enabled (true)</option>
-                    <option value="false" selected>disabled (false)</option>
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
                 </select>
-                <div style="font-size:0.85em; color:#b26a00; max-width:22em;">Beta: a ROI wrongly taken as unchanged keeps its old value for up to 9 rounds ("sticking"). Use it only for the last, fast moving ROIs, not for the seldom changing front ones.</div>
             </td>
             <td>$TOOLTIP_Digits_SkipUnchangedROIs</td>
-        </tr>
-
-        <tr class="DigitItem expert" unused_id="Digits_SkipUnchangedLastROIs_ex3">
-            <td class="indent1">
-                <label><class id="Digits_SkipUnchangedLastROIs_text" style="color:black;">Skip only the last ROIs</class></label>
-            </td>
-            <td>
-                <input required type="number" id="Digits_SkipUnchangedLastROIs_value1" size="13" min="0" step="1"
-                    oninput="(!validity.rangeUnderflow||(value=0));"> ROIs per number (0 = all)
-            </td>
-            <td>$TOOLTIP_Digits_SkipUnchangedLastROIs</td>
         </tr>
 
         <tr class="DigitItem expert" unused_id="ex91">
@@ -859,29 +847,17 @@
             <td>$TOOLTIP_Analog_Model</td>
         </tr>
 
-        <tr class="AnalogItem expert" unused_id="Analog_SkipUnchangedROIs_ex3">
+        <tr class="AnalogItem">
             <td class="indent1">
-                <label><class id="Analog_SkipUnchangedROIs_text" style="color:black;">Skip unchanged ROIs (beta)</class></label>
+                <label><class id="Analog_SkipUnchangedROIs_text" style="color:black;">Skip unchanged ROIs</class></label>
             </td>
             <td>
                 <select id="Analog_SkipUnchangedROIs_value1">
-                    <option value="true">enabled (true)</option>
-                    <option value="false" selected>disabled (false)</option>
+                    <option value="true" selected>enabled (true)</option>
+                    <option value="false">disabled (false)</option>
                 </select>
-                <div style="font-size:0.85em; color:#b26a00; max-width:22em;">Beta: a ROI wrongly taken as unchanged keeps its old value for up to 9 rounds ("sticking"). Use it only for the last, fast moving ROIs, not for the seldom changing front ones.</div>
             </td>
             <td>$TOOLTIP_Analog_SkipUnchangedROIs</td>
-        </tr>
-
-        <tr class="AnalogItem expert" unused_id="Analog_SkipUnchangedLastROIs_ex3">
-            <td class="indent1">
-                <label><class id="Analog_SkipUnchangedLastROIs_text" style="color:black;">Skip only the last ROIs</class></label>
-            </td>
-            <td>
-                <input required type="number" id="Analog_SkipUnchangedLastROIs_value1" size="13" min="0" step="1"
-                    oninput="(!validity.rangeUnderflow||(value=0));"> ROIs per number (0 = all)
-            </td>
-            <td>$TOOLTIP_Analog_SkipUnchangedLastROIs</td>
         </tr>
 
         <tr class="AnalogItem">
@@ -2432,12 +2408,10 @@ async function UpdateInput() {
 
     WriteParameter(param, category, "Digits", "CNNGoodThreshold", true);
     WriteParameter(param, category, "Digits", "SkipUnchangedROIs", false);
-    WriteParameter(param, category, "Digits", "SkipUnchangedLastROIs", false);
     WriteParameter(param, category, "Digits", "ROIImagesLocation", true);
     WriteParameter(param, category, "Digits", "ROIImagesRetention", true);
 
     WriteParameter(param, category, "Analog", "SkipUnchangedROIs", false);
-    WriteParameter(param, category, "Analog", "SkipUnchangedLastROIs", false);
     WriteParameter(param, category, "Analog", "ROIImagesLocation", true);
     WriteParameter(param, category, "Analog", "ROIImagesRetention", true);
 
@@ -2620,13 +2594,11 @@ function ReadParameterAll() {
     ReadParameter(param, "Digits", "Model", false);
     ReadParameter(param, "Digits", "CNNGoodThreshold", true);
     ReadParameter(param, "Digits", "SkipUnchangedROIs", false);
-    ReadParameter(param, "Digits", "SkipUnchangedLastROIs", false);
     ReadParameter(param, "Digits", "ROIImagesLocation", true);
     ReadParameter(param, "Digits", "ROIImagesRetention", true);
 
     ReadParameter(param, "Analog", "Model", false);
     ReadParameter(param, "Analog", "SkipUnchangedROIs", false);
-    ReadParameter(param, "Analog", "SkipUnchangedLastROIs", false);
     ReadParameter(param, "Analog", "ROIImagesLocation", true);
     ReadParameter(param, "Analog", "ROIImagesRetention", true);
 

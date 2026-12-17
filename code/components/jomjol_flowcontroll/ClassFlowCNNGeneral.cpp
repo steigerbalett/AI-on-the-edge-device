@@ -30,9 +30,8 @@ ClassFlowCNNGeneral::ClassFlowCNNGeneral(ClassFlowAlignment *_flowalign, t_CNNTy
     modelxsize = 1;
     modelysize = 1;
     CNNGoodThreshold = 0.0;
-    skipUnchanged = false;
-    skipUnchangedLast = -1;
-    analogSection = false;
+    skipUnchanged = true;
+    roundsSinceFull = 0;
     ListFlowControll = NULL;
     previousElement = NULL;   
     SaveAllFiles = false; 
@@ -441,8 +440,6 @@ bool ClassFlowCNNGeneral::ReadParameter(FILE* pfile, string& aktparamgraph) {
         return false;
     }
 
-    analogSection = toUpper(aktparamgraph).find("ANALOG") != string::npos;
-
     if (aktparamgraph[0] == ';') {
         disabled = true;
         while (getNextLine(pfile, &aktparamgraph) && !isNewParagraph(aktparamgraph));
@@ -476,11 +473,6 @@ bool ClassFlowCNNGeneral::ReadParameter(FILE* pfile, string& aktparamgraph) {
             skipUnchanged = alphanumericToBoolean(splitted[1]);
         }
 
-        if ((toUpper(splitted[0]) == "SKIPUNCHANGEDLASTROIS") && (splitted.size() > 1)) {
-            if (isStringNumeric(splitted[1]) && std::stoi(splitted[1]) >= 0) {
-                skipUnchangedLast = std::stoi(splitted[1]);
-            }
-        }
 
         if ((toUpper(splitted[0]) == "CNNGOODTHRESHOLD") && (splitted.size() > 1)) {
             if (isStringNumeric(splitted[1])) {
@@ -896,16 +888,28 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
         }
     }
 
-    // Skip unchanged ROIs: decide before the model is loaded, so a round without changes needs no network at all
+    // Skip unchanged ROIs: decide before the model is loaded, so a round without changes needs no network at all.
+    // Chain rule: the last ROI of a number moves first. If it did not change, the ROIs before it (coarser digits or
+    // pointers) did not change either and keep their result without comparing. Every ROI_SKIP_MAX_REUSE + 1 rounds
+    // all ROIs are evaluated again.
     int roiTotal = 0, roiReused = 0;
     roiDiffs = "";
-    // Only the last (fast moving) ROIs of a number: a seldom changing front digit or pointer that is wrongly taken as
-    // unchanged would keep a wrong value for several rounds and costs a whole unit ("sticking")
-    int lastRois = (skipUnchangedLast >= 0) ? skipUnchangedLast : (analogSection ? 2 : 1);
+    bool fullRound = false;
+    if (skipUnchanged) {
+        if (roundsSinceFull >= ROI_SKIP_MAX_REUSE) {
+            fullRound = true;
+            roundsSinceFull = 0;
+        }
+        else {
+            ++roundsSinceFull;
+        }
+    }
     for (general *sequence : GENERAL) {
-        for (size_t k = 0; k < sequence->ROI.size(); ++k) {
+        std::vector<std::string> diffs(sequence->ROI.size());
+        bool lastSeen = false;          // the last evaluated ROI of this number was handled
+        bool chain = false;             // the last ROI is unchanged: the ROIs before it are unchanged as well
+        for (int k = (int)sequence->ROI.size() - 1; k >= 0; --k) {
             roi *r = sequence->ROI[k];
-            bool cacheAllowed = skipUnchanged && (lastRois == 0 || k + lastRois >= sequence->ROI.size());
             ++roiTotal;
             r->reuse = false;
             if (!r->analyze) {
@@ -916,32 +920,50 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                 r->result_float = -1;
                 r->result_klasse = -1;
                 ++roiReused;
-                roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("off");
+                diffs[k] = "off";
                 continue;
             }
+            bool isLast = !lastSeen;
+            lastSeen = true;
             CImageBasis *img = r->image;
-            if (img == NULL || img->rgb_image == NULL) {
+            if (img == NULL || img->rgb_image == NULL || !skipUnchanged) {
                 continue;
             }
-            int size = img->width * img->height * img->channels;
-            if (!cacheAllowed) {
-                if (skipUnchanged) {
-                    roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("front");
+            if (fullRound) {
+                diffs[k] = "full";
+                continue;
+            }
+            if (chain) {
+                if (r->lastValid) {
+                    r->reuse = true;
+                    ++r->reuseRounds;
+                    ++roiReused;
+                    diffs[k] = "chain";
+                }
+                else {
+                    diffs[k] = "invalid";
                 }
                 continue;
             }
+            int size = img->width * img->height * img->channels;
             if (r->refInput == NULL || r->refSize != size) {
-                roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("new");
+                diffs[k] = "new";
                 continue;
             }
             roi_change_t c = roiCompare(r->refInput, img->rgb_image, size, img->channels);
             char buf[24];
             snprintf(buf, sizeof(buf), "%.1f/%d", c.meanDiff, c.bigPermille);
-            roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string(buf);
+            diffs[k] = buf;
             if (roiUnchanged(c) && r->lastValid && r->reuseRounds < ROI_SKIP_MAX_REUSE) {
                 r->reuse = true;
                 ++r->reuseRounds;
                 ++roiReused;
+                chain = isLast;
+            }
+        }
+        for (const std::string &d : diffs) {
+            if (!d.empty()) {
+                roiDiffs += (roiDiffs.empty() ? "" : " ") + d;
             }
         }
     }
