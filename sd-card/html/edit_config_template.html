@@ -1882,22 +1882,34 @@
             <td>
                 <input type="hidden" id="AutoTimer_Interval_value1">
                 <input required type="number" id="AutoTimer_IntervalSeconds" size="13" min="6" step="1"
-                    oninput="(!validity.rangeUnderflow||(value=6));">Seconds
+                    onchange="if (value !== '' && Number(value) < 6) { value = 6; }">Seconds
+                <div id="AutoTimer_IntervalSeconds_hint" style="display:none; font-size:0.85em; color:#777;">not used: Synchronize To Clock is on (expert parameters)</div>
             </td>
             <td>$TOOLTIP_AutoTimer_Interval</td>
         </tr>
 
-        <tr>
+        <tr class="expert" unused_id="AutoTimer_SynchronizeToClock_ex3">
             <td class="indent1">
                 <label><class id="AutoTimer_SynchronizeToClock_text" style="color:black;">Synchronize To Clock</class></label>
             </td>
             <td>
-                <select id="AutoTimer_SynchronizeToClock_value1">
-                    <option value="true" selected>on the clock, e.g. hh:mm:00 (true)</option>
-                    <option value="false">every interval after the last start (false)</option>
+                <select id="AutoTimer_SynchronizeToClock_value1" onchange="UpdateClockSync()">
+                    <option value="true">on the clock, e.g. hh:mm:00 (true)</option>
+                    <option value="false" selected>Round Interval after the last start (false)</option>
                 </select>
             </td>
             <td>$TOOLTIP_AutoTimer_SynchronizeToClock</td>
+        </tr>
+
+        <tr class="expert" unused_id="AutoTimer_ClockIntervalSeconds_ex3">
+            <td class="indent1">
+                <label><class id="AutoTimer_ClockIntervalSeconds_text" style="color:black;">Clock Interval</class></label>
+            </td>
+            <td>
+                <input required type="number" id="AutoTimer_ClockIntervalSeconds_value1" size="13" min="1" step="1"
+                    onchange="if (value !== '' && Number(value) < 1) { value = 1; }">Seconds
+            </td>
+            <td>$TOOLTIP_AutoTimer_ClockIntervalSeconds</td>
         </tr>
 
         <tr class="expert" unused_id="AutoTimer_TimeOffsetSeconds_ex3">
@@ -1906,7 +1918,7 @@
             </td>
             <td>
                 <input required type="number" id="AutoTimer_TimeOffsetSeconds_value1" size="13" min="0" step="1"
-                    oninput="(!validity.rangeUnderflow||(value=0));">Seconds
+                    onchange="if (value !== '' && Number(value) < 0) { value = 0; }">Seconds
             </td>
             <td>$TOOLTIP_AutoTimer_TimeOffsetSeconds</td>
         </tr>
@@ -2345,6 +2357,16 @@ function UpdateInputIndividual(sel) {
     WriteParameter(param, category, "MQTT", "DomoticzIDX", true, NUNBERSAkt);
 }
 
+// Synchronize To Clock (expert): own interval in seconds, Round Interval is not used then
+function UpdateClockSync() {
+    let sync = document.getElementById("AutoTimer_SynchronizeToClock_value1").value == "true";
+    document.getElementById("AutoTimer_IntervalSeconds").disabled = sync;
+    document.getElementById("AutoTimer_IntervalSeconds_hint").style.display = sync ? "" : "none";
+    document.getElementById("AutoTimer_Interval_text").style.color = sync ? "gray" : "black";
+    document.getElementById("AutoTimer_ClockIntervalSeconds_value1").disabled = !sync;
+    document.getElementById("AutoTimer_TimeOffsetSeconds_value1").disabled = !sync;
+}
+
 async function UpdateInput() {
     document.getElementById("Category_Digits_enabled").checked = category["Digits"]["enabled"];
     setVisible("DigitItem", category["Digits"]["enabled"]);
@@ -2478,7 +2500,9 @@ async function UpdateInput() {
     document.getElementById("AutoTimer_IntervalSeconds").value =
         Math.round(parseFloat(document.getElementById("AutoTimer_Interval_value1").value || "0.5") * 60 * 1000) / 1000;
     WriteParameter(param, category, "AutoTimer", "SynchronizeToClock", false);
+    WriteParameter(param, category, "AutoTimer", "ClockIntervalSeconds", false);
     WriteParameter(param, category, "AutoTimer", "TimeOffsetSeconds", false);
+    UpdateClockSync();
     WriteParameter(param, category, "AutoTimer", "FastMode", false);
     WriteParameter(param, category, "AutoTimer", "Continuous", false);
 
@@ -2680,9 +2704,11 @@ function ReadParameterAll() {
     if (!(intervalSeconds > 0)) {
         intervalSeconds = 30;
     }
+    intervalSeconds = Math.max(6, intervalSeconds);
     document.getElementById("AutoTimer_Interval_value1").value = parseFloat((intervalSeconds / 60).toFixed(6));
     ReadParameter(param, "AutoTimer", "Interval", false);
     ReadParameter(param, "AutoTimer", "SynchronizeToClock", false);
+    ReadParameter(param, "AutoTimer", "ClockIntervalSeconds", false);
     ReadParameter(param, "AutoTimer", "TimeOffsetSeconds", false);
     ReadParameter(param, "AutoTimer", "FastMode", false);
     ReadParameter(param, "AutoTimer", "Continuous", false);

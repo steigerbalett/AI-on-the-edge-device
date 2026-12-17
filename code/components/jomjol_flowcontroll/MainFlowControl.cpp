@@ -1796,7 +1796,7 @@ esp_err_t handler_reload_config(httpd_req_t *req)
 
 /*
  * Start of the next round (esp_timer time in us).
- * SynchronizeToClock (default): at the next multiple of the interval on the clock, e.g. every minute at hh:mm:00.
+ * SynchronizeToClock (expert, default off): at the next multiple of ClockIntervalSeconds on the clock, e.g. every minute at hh:mm:00.
  * Without a valid time (no NTP yet) or with SynchronizeToClock = false: Interval after the start of the last round.
  */
 static int64_t NextRoundStartUs(int64_t roundStartUs, int64_t roundDurationMs)

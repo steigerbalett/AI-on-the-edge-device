@@ -42,6 +42,7 @@ protected:
 	float AutoInterval;
 	bool SynchronizeToClock;	// rounds start at multiples of the interval on the clock (default), else every interval after the last start
 	int TimeOffsetSeconds;		// shift of the clock slots in seconds
+	float ClockIntervalSeconds;	// interval of the clock slots (only with SynchronizeToClock, replaces Interval)
 	void SetInitialParameter(void);	
 	std::string aktstatusWithTime;
 	std::string aktstatus;
