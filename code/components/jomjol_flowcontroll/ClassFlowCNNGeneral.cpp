@@ -30,7 +30,9 @@ ClassFlowCNNGeneral::ClassFlowCNNGeneral(ClassFlowAlignment *_flowalign, t_CNNTy
     modelxsize = 1;
     modelysize = 1;
     CNNGoodThreshold = 0.0;
-    skipUnchanged = true;
+    skipUnchanged = false;
+    skipUnchangedLast = -1;
+    analogSection = false;
     ListFlowControll = NULL;
     previousElement = NULL;   
     SaveAllFiles = false; 
@@ -439,6 +441,8 @@ bool ClassFlowCNNGeneral::ReadParameter(FILE* pfile, string& aktparamgraph) {
         return false;
     }
 
+    analogSection = toUpper(aktparamgraph).find("ANALOG") != string::npos;
+
     if (aktparamgraph[0] == ';') {
         disabled = true;
         while (getNextLine(pfile, &aktparamgraph) && !isNewParagraph(aktparamgraph));
@@ -470,6 +474,12 @@ bool ClassFlowCNNGeneral::ReadParameter(FILE* pfile, string& aktparamgraph) {
         
         if ((toUpper(splitted[0]) == "SKIPUNCHANGEDROIS") && (splitted.size() > 1)) {
             skipUnchanged = alphanumericToBoolean(splitted[1]);
+        }
+
+        if ((toUpper(splitted[0]) == "SKIPUNCHANGEDLASTROIS") && (splitted.size() > 1)) {
+            if (isStringNumeric(splitted[1]) && std::stoi(splitted[1]) >= 0) {
+                skipUnchangedLast = std::stoi(splitted[1]);
+            }
         }
 
         if ((toUpper(splitted[0]) == "CNNGOODTHRESHOLD") && (splitted.size() > 1)) {
@@ -889,8 +899,13 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
     // Skip unchanged ROIs: decide before the model is loaded, so a round without changes needs no network at all
     int roiTotal = 0, roiReused = 0;
     roiDiffs = "";
+    // Only the last (fast moving) ROIs of a number: a seldom changing front digit or pointer that is wrongly taken as
+    // unchanged would keep a wrong value for several rounds and costs a whole unit ("sticking")
+    int lastRois = (skipUnchangedLast >= 0) ? skipUnchangedLast : (analogSection ? 2 : 1);
     for (general *sequence : GENERAL) {
-        for (roi *r : sequence->ROI) {
+        for (size_t k = 0; k < sequence->ROI.size(); ++k) {
+            roi *r = sequence->ROI[k];
+            bool cacheAllowed = skipUnchanged && (lastRois == 0 || k + lastRois >= sequence->ROI.size());
             ++roiTotal;
             r->reuse = false;
             if (!r->analyze) {
@@ -909,7 +924,13 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                 continue;
             }
             int size = img->width * img->height * img->channels;
-            if (!skipUnchanged || r->refInput == NULL || r->refSize != size) {
+            if (!cacheAllowed) {
+                if (skipUnchanged) {
+                    roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("front");
+                }
+                continue;
+            }
+            if (r->refInput == NULL || r->refSize != size) {
                 roiDiffs += (roiDiffs.empty() ? "" : " ") + std::string("new");
                 continue;
             }

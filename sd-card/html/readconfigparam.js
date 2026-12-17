@@ -127,7 +127,8 @@ function ParseConfig() {
     param[catname] = new Object();
     ParamAddValue(param, catname, "Model");
     ParamAddValue(param, catname, "CNNGoodThreshold", 1);
-    ParamAddValue(param, catname, "SkipUnchangedROIs", 1, false, "true");
+    ParamAddValue(param, catname, "SkipUnchangedROIs", 1, false, "false");
+    ParamAddValue(param, catname, "SkipUnchangedLastROIs", 1, false, "1");
     ParamAddValue(param, catname, "ROIImagesLocation");
     ParamAddValue(param, catname, "ROIImagesRetention");
 
@@ -137,7 +138,8 @@ function ParseConfig() {
     category[catname]["found"] = false;
     param[catname] = new Object();
     ParamAddValue(param, catname, "Model");
-    ParamAddValue(param, catname, "SkipUnchangedROIs", 1, false, "true");
+    ParamAddValue(param, catname, "SkipUnchangedROIs", 1, false, "false");
+    ParamAddValue(param, catname, "SkipUnchangedLastROIs", 1, false, "2");
     ParamAddValue(param, catname, "ROIImagesLocation");
     ParamAddValue(param, catname, "ROIImagesRetention");
 

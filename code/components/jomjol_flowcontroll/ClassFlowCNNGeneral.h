@@ -24,7 +24,9 @@ class ClassFlowCNNGeneral :
 {
 protected:
     t_CNNType CNNType;
-    bool skipUnchanged;       // SkipUnchangedROIs: keep the result of ROIs whose image did not change
+    bool skipUnchanged;       // SkipUnchangedROIs (beta, default false): keep the result of ROIs whose image did not change
+    int skipUnchangedLast;    // SkipUnchangedLastROIs: only the last n ROIs of every number (fast moving), 0 = all, -1 = default (digits 1, analog 2)
+    bool analogSection;       // [Analog] (else [Digits])
     string timingDetail;
     string roiDiffs;          // deviation of every ROI from its reference (mean/strong per mille) for the timing log
     int roisReused = 0;      // breakdown of the last round (cut, model load, allocate, inference)

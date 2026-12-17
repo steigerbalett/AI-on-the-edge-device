@@ -1,5 +1,5 @@
 # Parameter `SkipUnchangedROIs`
-Default Value: `true`
+Default Value: `false` (beta, expert parameter)
 
 Keep the result of a ROI whose image did not change since its last evaluation, instead of running the neural network again.
 On an ESP32 a digit network needs up to about 2 s per ROI, and on a meter usually only the last digit or pointer moves, so this
@@ -15,4 +15,8 @@ shortens a round a lot. If no ROI changed, the model is not even loaded.
   (`mean/strong per mille`, `new` = no reference yet).
 - ROI images of reused ROIs are not saved to `ROIImagesLocation`.
 
-Set it to `false` if a value seems to stick.
+!!! Warning
+    Beta. A ROI that is wrongly taken as unchanged keeps its old value for up to 9 rounds ("sticking"). For a seldom
+    changing front digit or pointer this costs a whole unit until it is evaluated again. Therefore only the last, fast
+    moving ROIs of every number use it ([`SkipUnchangedLastROIs`](SkipUnchangedLastROIs.md)). Switch it off if a value
+    seems to stick.
