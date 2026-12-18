@@ -42,7 +42,7 @@ html.ui[data-ui-shell] body {
 }
 
 .header .logo {
-    width: clamp(40px, 4vw, 72px);
+    width: clamp(40px, 3.5vw, 56px);
     height: auto;
     flex: none;
 }
@@ -53,14 +53,14 @@ html.ui[data-ui-shell] body {
 
 .header h1 {
     margin: 0;
-    font-size: clamp(1.25rem, 1.1rem + 1vw, 2.4rem);
+    font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.9rem);
     line-height: 1.2;
 }
 
 .header .subtitle {
     margin-top: 2px;
     color: #5f6b7a;
-    font-size: clamp(0.85rem, 0.8rem + 0.35vw, 1.3rem);
+    font-size: clamp(0.85rem, 0.8rem + 0.25vw, 1.1rem);
 }
 
 html.ui .menu-toggle {
@@ -80,7 +80,7 @@ html.ui .menu-toggle {
 .menu {
     width: 100%;
     background: var(--bar);
-    font-size: clamp(16px, 0.6vw + 11px, 24px);
+    font-size: clamp(16px, 0.4vw + 11px, 19px);
     z-index: 100;
 }
 

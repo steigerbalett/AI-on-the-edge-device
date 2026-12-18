@@ -182,18 +182,18 @@ html.ui #darkmode-toggle {
     }
 }
 
-/* large screens: scale the page up (html.ui-zoom is set by darkmode.js on pages without drawing canvas) */
-@media (min-width: 2200px) {
+/* large screens: scale the page up a little (html.ui-zoom is set by darkmode.js on pages without drawing canvas) */
+@media (min-width: 2400px) {
     html.ui.ui-zoom {
-        zoom: 1.25;
+        zoom: 1.1;
     }
     html.ui:not(.ui-zoom) body {
-        font-size: 1.15em;
+        font-size: 1.05em;
     }
 }
 
-@media (min-width: 3000px) {
+@media (min-width: 3200px) {
     html.ui.ui-zoom {
-        zoom: 1.6;
+        zoom: 1.25;
     }
 }

@@ -12,6 +12,8 @@
 .ov {
 	display: grid;
 	grid-template-columns: minmax(260px, 1fr) minmax(0, 2.2fr);
+	max-width: 1500px;
+	margin: 0 auto;
 	gap: clamp(12px, 2vw, 28px);
 	align-items: start;
 	color: #24313d;
@@ -92,7 +94,7 @@
 				<button id="fastpreviewbutton" onclick="RequestFastPreview()">Load image</button>
 				<span id="fastpreviewstate" style="padding-left: 10px;"></span>
 			</div>
-			<img style="max-width:100%; width:100%; height:auto; border-radius: 10px;" id="img" src="">
+			<img style="max-width:100%; max-height:75vh; width:auto; height:auto; border-radius: 10px;" id="img" src="">
 		</section>
 
 		<section class="ov-values">
@@ -335,7 +337,7 @@
 			var m = avg * 0.4;
 			var vb = [minx - m, miny - m, maxx - minx + 2 * m, maxy - miny + 2 * m].map(Num).join(" ");
 
-			var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" style="width:100%; max-height:70vh; display:block" font-family="Arial, Helvetica, sans-serif">';
+			var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" style="width:100%; max-height:60vh; display:block" font-family="Arial, Helvetica, sans-serif">';
 			svg += '<defs><linearGradient id="wheelshade" x1="0" y1="0" x2="0" y2="1">' +
 				'<stop offset="0" stop-color="#000" stop-opacity="0.7"/><stop offset="0.25" stop-color="#000" stop-opacity="0"/>' +
 				'<stop offset="0.75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></linearGradient></defs>';
