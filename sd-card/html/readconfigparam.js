@@ -160,6 +160,7 @@ function ParseConfig() {
     ParamAddValue(param, catname, "MaxRateValue", 1, true, "0.05");
     ParamAddValue(param, catname, "MaxRateType", 1, true, "RateChange");
     ParamAddValue(param, catname, "ValueGuard", 1, true, "true");
+    ParamAddValue(param, catname, "AcceptAfterRejects", 1, true, "20");
     ParamAddValue(param, catname, "ExtendedResolution", 1, true, "false");
     ParamAddValue(param, catname, "IgnoreLeadingNaN", 1, true, "false");
     ParamAddValue(param, catname, "LeakDetection", 1, true, "false");

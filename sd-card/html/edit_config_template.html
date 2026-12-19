@@ -1034,6 +1034,17 @@
             <td>$TOOLTIP_PostProcessing_NUMBER.ValueGuard</td>
         </tr>
 
+        <tr class="expert" unused_id="PostProcessing_AcceptAfterRejects_ex3">
+            <td class="indent2">
+                <label><class id="PostProcessing_AcceptAfterRejects_text" style="color:black;">Accept After Rejects</class></label>
+            </td>
+            <td>
+                <input required type="number" id="PostProcessing_AcceptAfterRejects_value1" size="13" min="0" step="1"
+                    onchange="if (value !== '' && Number(value) < 0) { value = 0; }"> readings in a row (0 = off)
+            </td>
+            <td>$TOOLTIP_PostProcessing_NUMBER.AcceptAfterRejects</td>
+        </tr>
+
         <tr>
             <td class="indent2">
                 <input type="checkbox" id="PostProcessing_ChangeRateThreshold_enabled" value="1"  onclick = 'InvertEnableItem("PostProcessing", "ChangeRateThreshold")' unchecked >
@@ -2280,6 +2291,7 @@ function UpdateInputIndividual(sel) {
         ReadParameter(param, "PostProcessing", "MaxRateValue", true, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "MaxRateType", true, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "ValueGuard", false, NUNBERSAkt);
+        ReadParameter(param, "PostProcessing", "AcceptAfterRejects", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "ExtendedResolution", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "IgnoreLeadingNaN", false, NUNBERSAkt);
         ReadParameter(param, "PostProcessing", "LeakDetection", false, NUNBERSAkt);
@@ -2312,6 +2324,7 @@ function UpdateInputIndividual(sel) {
     WriteParameter(param, category, "PostProcessing", "MaxRateValue", true, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "MaxRateType", true, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "ValueGuard", false, NUNBERSAkt);
+    WriteParameter(param, category, "PostProcessing", "AcceptAfterRejects", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "ExtendedResolution", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "IgnoreLeadingNaN", false, NUNBERSAkt);
     WriteParameter(param, category, "PostProcessing", "LeakDetection", false, NUNBERSAkt);

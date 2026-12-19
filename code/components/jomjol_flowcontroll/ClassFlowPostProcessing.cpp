@@ -667,6 +667,7 @@ void ClassFlowPostProcessing::SetNumberParameterDefaults(NumberPost *_number) {
     _number->AllowNegativeRates = false;
     _number->IgnoreLeadingNaN = false;
     _number->UseValueGuard = true;
+    _number->AcceptAfterRejects = 20;
     _number->MaxRateValue = 0.05;
     _number->MaxRateType = RateChange; // per minute: does not grow with the interval, after outages or rejected rounds
     _number->useMaxRateValue = false;
@@ -1150,6 +1151,15 @@ void ClassFlowPostProcessing::ParseParameterLines(FILE* pfile, string& aktparamg
             handleContinuousLastDigit(splitted[0], splitted[1]);
         }
 
+        if ((toUpper(_param) == "ACCEPTAFTERREJECTS") && (splitted.size() > 1) && isStringNumeric(splitted[1]) && std::stoi(splitted[1]) >= 0) {
+            std::string name = splitted[0].find('.') != std::string::npos ? splitted[0].substr(0, splitted[0].find('.')) : "default";
+            for (NumberPost *number : NUMBERS) {
+                if (name == "default" || number->name == name) {
+                    number->AcceptAfterRejects = std::stoi(splitted[1]);
+                }
+            }
+        }
+
         if ((toUpper(_param) == "VALUEGUARD") && (splitted.size() > 1)) {
             std::string name = splitted[0].find('.') != std::string::npos ? splitted[0].substr(0, splitted[0].find('.')) : "default";
             for (NumberPost *number : NUMBERS) {
@@ -1594,20 +1604,26 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                                             RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " was a misreading, corrected to " +
                                             RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma));
                         valueGuardRollback = true;
+                        NUMBERS[j]->valueGuard.reset();     // the history contains the misreading
                     }
                 }
 
                 if (!valueGuardRollback && (NUMBERS[j]->Value < NUMBERS[j]->PreValue)) {
-                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Neg. Rate - Read: " + zwvalue + " - Raw: " + NUMBERS[j]->ReturnRawValue + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " "; 
-                    NUMBERS[j]->Value = NUMBERS[j]->PreValue;
-                    NUMBERS[j]->ReturnValue = "";
-                    NUMBERS[j]->timeStampLastValue = imagetime;
+                    if (ResyncAfterRejects(j, imagetime)) {
+                        valueGuardRollback = true;     // many rejected readings that agree: taken over (see ValueGuard.h)
+                    }
+                    else {
+                        NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Neg. Rate - Read: " + zwvalue + " - Raw: " + NUMBERS[j]->ReturnRawValue + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " ";
+                        NUMBERS[j]->Value = NUMBERS[j]->PreValue;
+                        NUMBERS[j]->ReturnValue = "";
+                        NUMBERS[j]->timeStampLastValue = imagetime;
 
-                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
-                                 ", ROIs: " + RoiFloatsText(j);
-                    LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
-                    WriteDataLog(j);
-                    continue;
+                        string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
+                                     ", ROIs: " + RoiFloatsText(j);
+                        LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
+                        WriteDataLog(j);
+                        continue;
+                    }
                 }
             }
 
@@ -1635,17 +1651,22 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                 }
 
                 if (abs(_ratedifference) > abs(NUMBERS[j]->MaxRateValue)) {
-                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Rate too high - Read: " + RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma) + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " - Rate: " + RundeOutput(_ratedifference, NUMBERS[j]->Nachkomma);
-                    NUMBERS[j]->Value = NUMBERS[j]->PreValue;
-                    NUMBERS[j]->ReturnValue = "";
-                    NUMBERS[j]->ReturnRateValue = "";
-                    NUMBERS[j]->timeStampLastValue = imagetime;
+                    if (ResyncAfterRejects(j, imagetime)) {
+                        valueGuardRollback = true;     // many rejected readings that agree: taken over (see ValueGuard.h)
+                    }
+                    else {
+                        NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Rate too high - Read: " + RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma) + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " - Rate: " + RundeOutput(_ratedifference, NUMBERS[j]->Nachkomma);
+                        NUMBERS[j]->Value = NUMBERS[j]->PreValue;
+                        NUMBERS[j]->ReturnValue = "";
+                        NUMBERS[j]->ReturnRateValue = "";
+                        NUMBERS[j]->timeStampLastValue = imagetime;
 
-                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
-                                 ", ROIs: " + RoiFloatsText(j);
-                    LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
-                    WriteDataLog(j);
-                    continue;
+                        string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
+                                     ", ROIs: " + RoiFloatsText(j);
+                        LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
+                        WriteDataLog(j);
+                        continue;
+                    }
                 }
             }
 
@@ -1663,19 +1684,24 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                                                                                  AllowedDelta(NUMBERS[j], LastPreValueTimeDifference),
                                                                                  LastPreValueTimeDifference);
                 if (guard == ValueGuard::HOLD_NEW || guard == ValueGuard::HOLD_PENDING) {
-                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Large step held, awaiting confirmation - Read: " +
-                                                   RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma) + " - Pre: " +
-                                                   RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
-                    NUMBERS[j]->Value = NUMBERS[j]->PreValue;
-                    NUMBERS[j]->ReturnValue = "";
-                    NUMBERS[j]->ReturnRateValue = "";
-                    NUMBERS[j]->timeStampLastValue = imagetime;
+                    if (ResyncAfterRejects(j, imagetime)) {
+                        valueGuardRollback = true;     // many rejected readings that agree: taken over (see ValueGuard.h)
+                    }
+                    else {
+                        NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Large step held, awaiting confirmation - Read: " +
+                                                       RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma) + " - Pre: " +
+                                                       RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
+                        NUMBERS[j]->Value = NUMBERS[j]->PreValue;
+                        NUMBERS[j]->ReturnValue = "";
+                        NUMBERS[j]->ReturnRateValue = "";
+                        NUMBERS[j]->timeStampLastValue = imagetime;
 
-                    string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
-                                 ", ROIs: " + RoiFloatsText(j);
-                    LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
-                    WriteDataLog(j);
-                    continue;
+                        string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText +
+                                     ", ROIs: " + RoiFloatsText(j);
+                        LogFile.WriteToFile(ESP_LOG_WARN, TAG, _zw);
+                        WriteDataLog(j);
+                        continue;
+                    }
                 }
                 if (guard == ValueGuard::ACCEPT_AFTER_CONFIRM) {
                     LogFile.WriteToFile(ESP_LOG_WARN, TAG, NUMBERS[j]->name + ": Value guard: large step confirmed by the following readings: " +
@@ -1702,6 +1728,12 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
             else {
                 NUMBERS[j]->TrendRate = 0;
             }
+            // history of the last 20 accepted readings: robust trend (median slope), replaces the smoothed rate
+            NUMBERS[j]->valueGuard.addAccepted((double)imagetime / 60.0, NUMBERS[j]->Value);
+            if (NUMBERS[j]->valueGuard.historySize() >= 3) {
+                double trend = NUMBERS[j]->valueGuard.trendRate();
+                NUMBERS[j]->TrendRate = (trend < 0 && !NUMBERS[j]->AllowNegativeRates) ? 0 : trend;
+            }
         }
 
         NUMBERS[j]->PreValue = NUMBERS[j]->Value;
@@ -1726,6 +1758,22 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
     }
 
     SavePreValue();
+    return true;
+}
+
+/* A reading was rejected (Neg. Rate, Rate too high, large step held). After <NUMBER>.AcceptAfterRejects rejected
+   readings in a row that agree with each other (not falling, not rising faster than the max. rate), the reading is
+   taken over anyway: a misread previous value no longer blocks all following readings. */
+bool ClassFlowPostProcessing::ResyncAfterRejects(int j, time_t imagetime) {
+    NumberPost *n = NUMBERS[j];
+    double lowTol = 2 / pow(10, n->Nachkomma);
+    double upPerMinute = (n->useMaxRateValue && n->MaxRateType == RateChange) ? fabs((double)n->MaxRateValue) : 0;
+    if (!n->valueGuard.noteRejected(n->Value, (double)imagetime / 60.0, lowTol, upPerMinute, n->AcceptAfterRejects)) {
+        return false;
+    }
+    LogFile.WriteToFile(ESP_LOG_WARN, TAG, n->name + ": " + std::to_string(n->AcceptAfterRejects) +
+                        " rejected readings in a row agree with each other: " + RundeOutput(n->Value, n->Nachkomma) +
+                        " taken over (previous value was " + RundeOutput(n->PreValue, n->Nachkomma) + ")");
     return true;
 }
 
