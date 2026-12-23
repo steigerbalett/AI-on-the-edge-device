@@ -889,10 +889,9 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
     }
 
     // Skip unchanged ROIs: decide before the model is loaded, so a round without changes needs no network at all.
-    // Chain rule, from the back: a ROI only moves when the ROI behind it (finer digit or pointer) moved. So the ROIs are
-    // compared from the last one forward; the first unchanged ROI ends the comparison, the ROIs before it keep their
-    // result without comparing. Every ROI_SKIP_MAX_REUSE + 1 rounds
-    // all ROIs are evaluated again.
+    // Every ROI is compared on its own. An unchanged ROI says nothing about the ROIs before it: the last pointer can
+    // stand at the same position again after full turns, while the higher ones moved on. The comparison takes a few ms.
+    // Every ROI_SKIP_MAX_REUSE + 1 rounds all ROIs are evaluated again.
     int roiTotal = 0, roiReused = 0;
     roiDiffs = "";
     bool fullRound = false;
@@ -907,8 +906,7 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
     }
     for (general *sequence : GENERAL) {
         std::vector<std::string> diffs(sequence->ROI.size());
-        bool chain = false;             // a ROI behind is unchanged: the ROIs before it are unchanged as well
-        for (int k = (int)sequence->ROI.size() - 1; k >= 0; --k) {
+        for (int k = 0; k < (int)sequence->ROI.size(); ++k) {
             roi *r = sequence->ROI[k];
             ++roiTotal;
             r->reuse = false;
@@ -931,32 +929,20 @@ bool ClassFlowCNNGeneral::doNeuralNetwork(string time) {
                 diffs[k] = "full";
                 continue;
             }
-            if (chain) {
-                if (r->lastValid) {
-                    r->reuse = true;
-                    ++r->reuseRounds;
-                    ++roiReused;
-                    diffs[k] = "chain";
-                }
-                else {
-                    diffs[k] = "invalid";
-                }
-                continue;
-            }
             int size = img->width * img->height * img->channels;
             if (r->refInput == NULL || r->refSize != size) {
                 diffs[k] = "new";
                 continue;
             }
             roi_change_t c = roiCompare(r->refInput, img->rgb_image, size, img->channels);
-            char buf[24];
-            snprintf(buf, sizeof(buf), "%.1f/%d", c.meanDiff, c.bigPermille);
+            float block = roiMaxBlockDiff(r->refInput, img->rgb_image, img->width, img->height, img->channels);
+            char buf[40];
+            snprintf(buf, sizeof(buf), "%.1f/%d/%.0f", c.meanDiff, c.bigPermille, block);
             diffs[k] = buf;
-            if (roiUnchanged(c) && r->lastValid && r->reuseRounds < ROI_SKIP_MAX_REUSE) {
+            if (roiUnchanged(c) && block <= ROI_SKIP_BLOCK_DIFF_MAX && r->lastValid && r->reuseRounds < ROI_SKIP_MAX_REUSE) {
                 r->reuse = true;
                 ++r->reuseRounds;
                 ++roiReused;
-                chain = true;
             }
         }
         for (const std::string &d : diffs) {
