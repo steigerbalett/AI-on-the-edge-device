@@ -1,6 +1,7 @@
 # [Unreleased]
 
 ### Core Changes and Bug fixes
+- `[Alignment] AntiAliasing` (default `false`) is kept when a configuration, ROI or alignment page is saved, until now it was silently removed from `config.ini`. New expert setting on the configuration page (upstream PR #4144 by David Schug)
 - Fix wrong readings with `SkipUnchangedROIs`: a moved pointer could keep its old result (on the demo images a pale pointer moving from 2.0 to 3.8 counted as unchanged), and the chain rule froze all higher digits and pointers when the last one stood at the same position again. Now the largest deviation of a 4 x 4 pixel block is checked too and every ROI is compared on its own, the chain rule is removed. While water flows more ROIs are evaluated, a meter standing still is as fast as before
 - History of the last 20 accepted readings per number (RAM): robust trend (median slope) and largest recent rate, used by the value guard to tell a large step and to interpolate unreadable digits. New expert parameter `<NUMBER>.AcceptAfterRejects` (default 20, 0 = off): that many rejected readings in a row that agree with each other are taken over, a misread previous value no longer blocks all following readings
 - Web interface on 4K screens: smaller scale (1.1 from 2400 px, 1.25 from 3200 px instead of 1.25 / 1.6), smaller header and menu, Overview limited to 1500 px and the meter to 60 % of the window height; the value boxes on the page "Set Previous Value" no longer cut the text
